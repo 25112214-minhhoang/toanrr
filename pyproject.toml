@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ziplab"
+version = "1.0.0"
+description = "ZipLab v1.0 - Huffman (Static Canonical & Adaptive FGK), LZ77+Huffman, and 30-bit Arithmetic Coding (Discrete Math Topic 30)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "Minh Hoang", email = "25112214@st.vju.ac.vn" }]
+
+[project.scripts]
+ziplab = "ziplab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

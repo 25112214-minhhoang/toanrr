@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZipLab — Nén file Huffman, FGK &amp; LZ77</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --soft: #f8f9fb;
+      --line: #d8dde4;
+      --text: #1e2430;
+      --muted: #5d6778;
+      --navy: #163a5f;
+      --navy-dark: #102a46;
+      --navy-soft: #e9f0f7;
+      --green: #157347;
+      --green-soft: #e8f5ee;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b42318;
+      --red-soft: #feeceb;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14.5px;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 16px 24px;
+      border-bottom: 3px solid #0e253d;
+    }
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
+    header p { margin: 3px 0 0; font-size: 0.86rem; color: #d5e2ef; }
+    .header-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .header-links a {
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.82rem;
+      padding: 6px 11px;
+      border: 1px solid rgba(255,255,255,0.32);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+    }
+    .header-links a:hover { background: rgba(255,255,255,0.18); }
+
+    main { max-width: 1220px; margin: 0 auto; padding: 18px 20px 36px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex-shrink: 0;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: var(--sans);
+    }
+    .tab-btn:hover { background: var(--navy-soft); border-color: #b7c8da; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .tab-pane { display: none; gap: 16px; }
+    .tab-pane.active { display: grid; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.02rem;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .card h3 {
+      margin: 14px 0 8px;
+      font-size: 0.92rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 10px; }
+
+    .dropzone {
+      border: 1.5px dashed #9fb0c2;
+      background: var(--soft);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 12px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dropzone.dragover { background: var(--navy-soft); border-color: var(--navy); }
+    .dropzone p { margin: 0 0 8px; font-size: 0.88rem; color: var(--muted); }
+
+    label.field-label { display: block; font-size: 0.84rem; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    textarea, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #fff;
+      font-family: var(--sans);
+    }
+    textarea { min-height: 125px; font-family: var(--mono); font-size: 0.84rem; resize: vertical; }
+    textarea:focus, select:focus { outline: 2px solid #b7c8da; border-color: var(--navy); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button.btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--sans);
+    }
+    button.btn:hover:not(:disabled) { background: var(--soft); }
+    button.btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+    button.btn-primary:hover:not(:disabled) { background: var(--navy-dark); }
+    button.btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    button.btn-green:hover:not(:disabled) { background: #115c39; }
+    button.btn-danger { color: var(--red); border-color: #e4a19d; background: #fff; }
+    button.btn-danger:hover:not(:disabled) { background: var(--red-soft); }
+    button.btn-small { padding: 5px 10px; font-size: 0.81rem; }
+    button.btn.selected { background: var(--navy-soft); border-color: var(--navy); color: var(--navy); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .mode-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-ok { background: var(--green-soft); color: var(--green); border: 1px solid #b6dec8; }
+    .badge-err { background: var(--red-soft); color: var(--red); border: 1px solid #eab3af; }
+    .badge-warn { background: var(--amber-soft); color: var(--amber); border: 1px solid #f5d388; }
+    .badge-info { background: var(--navy-soft); color: var(--navy); border: 1px solid #bdd0e3; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 10px; }
+    .kpi { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
+    .kpi .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi .v { font-size: 1.08rem; font-weight: 700; margin-top: 2px; font-family: var(--mono); color: var(--text); }
+    .kpi .sub { font-size: 0.76rem; color: var(--muted); margin-top: 1px; }
+
+    .hdr-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .hdr-cell {
+      border: 1px solid var(--line);
+      background: var(--soft);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .hdr-cell .name { display: block; color: var(--muted); font-family: var(--sans); font-size: 0.7rem; }
+    .hdr-cell .val { font-weight: 700; color: var(--navy); }
+
+    .table-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 7px 9px; border-bottom: 1px solid #e7ebf0; text-align: left; white-space: nowrap; }
+    th { background: var(--soft); color: var(--navy); font-weight: 700; position: sticky; top: 0; z-index: 1; }
+    td.mono { font-family: var(--mono); }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: var(--navy-soft); }
+    tr.active-row { background: var(--green-soft); }
+
+    .log {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      max-height: 210px;
+      overflow: auto;
+      margin-top: 8px;
+      color: var(--text);
+    }
+
+    /* Meters */
+    .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .meter-box { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+    .meter-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.84rem; font-weight: 600; margin-bottom: 6px; }
+    .meter-track { position: relative; height: 12px; background: #e2e7ee; border-radius: 999px; overflow: hidden; }
+    .meter-fill { height: 100%; background: var(--green); border-radius: 999px; transition: width 0.2s; }
+    .meter-marker { position: absolute; top: -2px; bottom: -2px; width: 4px; background: var(--navy); border-radius: 2px; }
+    .meter-scale { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+
+    /* Interactive Tree */
+    .tree-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .tree-viewport {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      height: 410px;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      user-select: none;
+    }
+    .tree-viewport:active { cursor: grabbing; }
+    .tree-viewport svg { width: 100%; height: 100%; display: block; }
+    .selected-pill {
+      display: inline-block;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid #b6dec8;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    /* LZ77 simulator */
+    .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 10px; }
+    .slider-item label { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .slider-item input[type="range"] { width: 100%; accent-color: var(--navy); }
+    .token-stream {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      max-height: 250px;
+      overflow: auto;
+      line-height: 2;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    .lit-run { white-space: pre-wrap; word-break: break-word; color: #364152; }
+    .match-chip {
+      display: inline-block;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid #f2cf7e;
+      border-radius: 4px;
+      padding: 0 5px;
+      margin: 0 2px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      line-height: 1.55;
+      vertical-align: middle;
+    }
+    .match-chip:hover, .match-chip.active { background: #fde68a; border-color: var(--amber); font-weight: 700; }
+    .lz-detail {
+      margin-top: 10px;
+      background: var(--navy-soft);
+      border: 1px solid #c3d4e6;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+    .window-preview {
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .window-preview mark { background: #fde68a; color: #7c2d12; padding: 0 2px; border-radius: 2px; font-weight: 700; }
+
+    /* Charts & Proofs */
+    .chart-box {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      overflow-x: auto;
+    }
+    .chart-box svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+    details.proof-item {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      margin-bottom: 10px;
+    }
+    details.proof-item summary {
+      padding: 11px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--navy);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.proof-item summary::-webkit-details-marker { display: none; }
+    details.proof-item summary::after { content: "+"; font-size: 1.1rem; color: var(--muted); }
+    details.proof-item[open] summary::after { content: "−"; }
+    details.proof-item[open] summary { border-bottom: 1px solid #e7ebf0; background: var(--soft); }
+    .proof-body { padding: 12px 16px; font-size: 0.9rem; }
+    .proof-body p { margin: 0 0 8px; }
+    .proof-body pre {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      margin: 8px 0;
+    }
+    code.inline {
+      background: #eef1f5;
+      border: 1px solid #dce2ea;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: var(--mono);
+      font-size: 0.83em;
+    }
+    footer {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px 28px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ok-text { color: var(--green); font-weight: 600; }
+    .warn-text { color: var(--amber); font-weight: 600; }
+    .err-text { color: var(--red); font-weight: 600; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>ZipLab — Công cụ nén file Huffman &amp; LZ77</h1>
+      <p>Bài tập lớn Đề tài 30 · Toán rời rạc (VNU-VJU) · Chạy trực tiếp trên trình duyệt, không gửi dữ liệu ra ngoài</p>
+    </div>
+    <div class="header-links">
+      <a href="https://github.com/25112214-minhhoang/toanrr" target="_blank" rel="noopener">Mã nguồn GitHub</a>
+      <a href="https://github.com/25112214-minhhoang/toanrr/blob/main/lean/ZipLabProofs.lean" target="_blank" rel="noopener">Chứng minh Lean 4</a>
+      <a href="https://github.com/25112214-minhhoang/toanrr/releases/tag/v1.0" target="_blank" rel="noopener">Bản phát hành v1.0</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <nav class="tabs" role="tablist" aria-label="Các mục của ZipLab">
+    <button class="tab-btn active" role="tab" onclick="switchTab('compress', this)">Nén &amp; Giải nén</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('tree', this)">Cây Huffman &amp; Kraft</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('lz77', this)">Mô phỏng LZ77</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('bench', this)">So sánh hiệu năng</button>
+    <button class="tab-btn" role="tab" onclick="switchTab('proofs', this)">Giải thích &amp; Chứng minh</button>
+  </nav>
+
+  <!-- TAB 1: NÉN & GIẢI NÉN -->
+  <section id="tab-compress" class="tab-pane active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Chọn dữ liệu &amp; kiểu nén</h2>
+        <div id="dropzone" class="dropzone">
+          <p>Kéo thả file bất kỳ vào đây để nén, hoặc thả file <strong>.zlab</strong> để giải nén và kiểm tra lỗi.</p>
+          <div class="btn-row" style="justify-content:center; margin-top:4px;">
+            <button class="btn btn-small" onclick="document.getElementById('fileInput').click()">Chọn file</button>
+            <button class="btn btn-small" onclick="document.getElementById('dirInput').click()">Chọn cả thư mục</button>
+          </div>
+          <input type="file" id="fileInput" hidden />
+          <input type="file" id="dirInput" webkitdirectory multiple hidden />
+          <div id="pickedFileInfo" style="margin-top:6px; font-size:0.8rem; color:var(--navy); font-weight:600;"></div>
+        </div>
+
+        <label class="field-label" for="textInput">Hoặc gõ / dán văn bản vào đây:</label>
+        <textarea id="textInput">Toán rời rạc nghiên cứu các cấu trúc hữu hạn và rời rạc như tập hợp, đồ thị và cây. Cây Huffman giúp gán mã ngắn cho ký tự hay gặp, mã dài cho ký tự ít gặp. Khi kết hợp thêm LZ77 để gom các đoạn chữ lặp lại, dung lượng file văn bản thường giảm rất mạnh.</textarea>
+
+        <div class="btn-row" style="margin-top:6px;">
+          <span style="font-size:0.8rem; color:var(--muted);">Mẫu nhanh:</span>
+          <button class="btn btn-small" onclick="loadSample('vn')">Tiếng Việt</button>
+          <button class="btn btn-small" onclick="loadSample('repeat')">Đoạn lặp LZ77</button>
+          <button class="btn btn-small" onclick="loadSample('skew')">Lệch 95/5</button>
+          <button class="btn btn-small" onclick="loadSample('code')">Code mẫu</button>
+        </div>
+
+        <label class="field-label">Chọn thuật toán nén:</label>
+        <div class="mode-group" id="modeGroup">
+          <button class="btn btn-small" data-mode="1" onclick="selectMode(1)">Huffman tĩnh</button>
+          <button class="btn btn-small" data-mode="2" onclick="selectMode(2)">FGK thích nghi</button>
+          <button class="btn btn-small selected" data-mode="3" onclick="selectMode(3)">LZ77 + Huffman</button>
+          <button class="btn btn-small" data-mode="4" onclick="selectMode(4)">Mã số học (mở rộng)</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-primary" onclick="runCompress()">Nén và kiểm tra</button>
+          <button class="btn btn-green" id="downloadZlabBtn" disabled onclick="downloadZlab()">Tải file .zlab</button>
+          <button class="btn" id="downloadGzBtn" disabled onclick="downloadGzip()">Tải file .gz</button>
+          <button class="btn btn-danger" id="flipBitBtn" disabled onclick="simulateBitFlip()">Thử làm lỗi 1 bit</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn btn-small" id="downloadRestoredBtn" disabled onclick="downloadRestored()">Tải lại file sau giải nén</button>
+          <span id="actionHint" style="font-size:0.8rem; color:var(--muted);"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h2 style="margin:0;">Kết quả &amp; kiểm tra toàn vẹn</h2>
+          <span id="integrityBadge" class="badge badge-info">Chưa chạy</span>
+        </div>
+
+        <div id="kpiGrid" class="kpis"></div>
+
+        <h3>Cấu trúc phần đầu file .zlab (16 byte + tên file)</h3>
+        <div id="headerView" class="hdr-grid">
+          <span class="hint">Bấm "Nén và kiểm tra" để xem chi tiết từng trường header.</span>
+        </div>
+
+        <h3>So sánh nhanh 4 cách nén trên dữ liệu này</h3>
+        <div class="table-wrap" style="max-height:200px;">
+          <table>
+            <thead>
+              <tr><th>Cách nén</th><th>Cỡ file (byte)</th><th>Tỷ lệ</th><th>Tiết kiệm</th><th>Bit/byte</th><th>Thời gian</th></tr>
+            </thead>
+            <tbody id="quickCompareBody"></tbody>
+          </table>
+        </div>
+
+        <h3>Nhật ký kiểm tra (CRC-32 / SHA-256)</h3>
+        <div id="verifyLog" class="log">Sẵn sàng. Bạn có thể bấm "Nén và kiểm tra" hoặc kéo thả một file .zlab vào ô bên trái.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CÂY HUFFMAN & KRAFT -->
+  <section id="tab-tree" class="tab-pane">
+    <div class="card">
+      <h2>Cây Huffman, bất đẳng thức Kraft &amp; cận Shannon</h2>
+      <p class="hint">Theo dữ liệu đang chọn ở tab "Nén &amp; Giải nén". Bấm vào một lá trên cây hoặc một dòng trong bảng mã bên dưới để tô sáng đường đi từ gốc đến lá (trái = 0, phải = 1).</p>
+
+      <div class="meters">
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>Tổng Kraft: &Sigma; 2<sup>&minus;&#x2113;</sup></span>
+            <span id="kraftVal" class="mono">—</span>
+          </div>
+          <div class="meter-track"><div id="kraftBar" class="meter-fill" style="width:0%"></div></div>
+          <div class="meter-scale"><span>0</span><span>Điều kiện cây tiền tố: &le; 1</span><span>1</span></div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-head">
+            <span>Cận Shannon: H &le; L &lt; H + 1</span>
+            <span id="shannonBadge" class="badge badge-info">—</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill" style="width:100%; background:#dce6f1;"></div>
+            <div id="shannonMarker" class="meter-marker" style="left:0%"></div>
+          </div>
+          <div class="meter-scale"><span id="shannonMin">H = —</span><span id="shannonMid">L = —</span><span id="shannonMax">H+1 = —</span></div>
+        </div>
+      </div>
+
+      <div class="tree-toolbar">
+        <div id="selectedSymPill" class="selected-pill">Chưa chọn ký tự nào</div>
+        <div class="btn-row" style="margin-top:0;">
+          <button class="btn btn-small" onclick="zoomTree(1.2)">Phóng to +</button>
+          <button class="btn btn-small" onclick="zoomTree(1/1.2)">Thu nhỏ −</button>
+          <button class="btn btn-small" onclick="resetTreeView()">Về giữa</button>
+        </div>
+      </div>
+      <div id="treeNote" class="hint" style="margin-bottom:6px;"></div>
+      <div id="treeViewport" class="tree-viewport">
+        <svg id="treeSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bảng mã Huffman chính tắc (sắp theo độ dài tăng dần, rồi theo giá trị byte)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Byte</th><th>Ký tự</th><th>Số lần gặp</th><th>Tỷ lệ p<sub>i</sub></th><th>Độ dài &#x2113;<sub>i</sub></th><th>Mã nhị phân</th><th>2<sup>&minus;&#x2113;<sub>i</sub></sup></th></tr>
+          </thead>
+          <tbody id="codeTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MÔ PHỎNG LZ77 -->
+  <section id="tab-lz77" class="tab-pane">
+    <div class="card">
+      <h2>Mô phỏng cửa sổ trượt LZ77</h2>
+      <p class="hint">Kéo thanh trượt để đổi cỡ cửa sổ <strong>W</strong> hoặc độ dài khớp ngắn nhất. Rê chuột hoặc bấm vào ô màu vàng <code class="inline">(lùi, dài)</code> để xem đoạn gốc mà LZ77 tham chiếu lại. (Thuật toán tách theo từng byte nên với tiếng Việt có dấu, một số ký tự bị cắt giữa chừng sẽ hiển thị dạng mã byte <code class="inline">\xNN</code>.)</p>
+
+      <div class="sliders">
+        <div class="slider-item">
+          <label><span>Cửa sổ trượt W</span><span id="winLabel" class="mono">256 byte</span></label>
+          <input type="range" id="winSlider" min="64" max="4096" step="64" value="256" oninput="updateLz77Sim()" />
+        </div>
+        <div class="slider-item">
+          <label><span>Khớp ngắn nhất (min_match)</span><span id="minMatchLabel" class="mono">3 byte</span></label>
+          <input type="range" id="minMatchSlider" min="3" max="8" step="1" value="3" oninput="updateLz77Sim()" />
+        </div>
+      </div>
+
+      <div id="lzStats" class="kpis"></div>
+
+      <h3>Chuỗi token LZ77 (hiển thị tối đa 600 byte đầu cho dễ nhìn)</h3>
+      <div id="lzStream" class="token-stream"></div>
+
+      <div id="lzDetail" class="lz-detail">
+        Rê chuột hoặc bấm vào một ô màu vàng phía trên để xem vị trí khớp trong cửa sổ trước đó.
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SO SÁNH HIỆU NĂNG -->
+  <section id="tab-bench" class="tab-pane">
+    <div class="card">
+      <h2>Số liệu đo sẵn bằng Python so với gzip và xz</h2>
+      <p class="hint">Đo từ script <code class="inline">python -m ziplab benchmark --seed 42</code> trên cùng bộ 5 file mẫu (cũng chính là file lưu tại <code class="inline">benchmarks/ziplab_v1.0_benchmark.csv</code>).</p>
+
+      <div class="btn-row" style="margin-bottom:10px;">
+        <div style="min-width:260px; flex:1;">
+          <select id="datasetSelect" onchange="renderPythonBench()">
+            <option value="1_vanban_VN.txt">1_vanban_VN.txt — Văn bản tiếng Việt (23.0 KB)</option>
+            <option value="2_manguon.js">2_manguon.js — Code JavaScript lặp (17.0 KB)</option>
+            <option value="3_dulieu.csv">3_dulieu.csv — Bảng CSV 500 dòng (12.1 KB)</option>
+            <option value="4_anh_mau.bmp">4_anh_mau.bmp — Ảnh BMP mảng màu phẳng (18.8 KB)</option>
+            <option value="5_danen_random.bin">5_danen_random.bin — Dữ liệu ngẫu nhiên ~8 bit (16.0 KB)</option>
+          </select>
+        </div>
+        <button class="btn btn-small selected" data-metric="bpb" onclick="setBenchMetric('bpb', this)">Bit / byte</button>
+        <button class="btn btn-small" data-metric="ratio" onclick="setBenchMetric('ratio', this)">Tỷ lệ (%)</button>
+        <button class="btn btn-small" data-metric="ms" onclick="setBenchMetric('ms', this)">Thời gian (ms)</button>
+      </div>
+
+      <div id="datasetMeta" class="hint" style="font-family:var(--mono); margin-bottom:8px;"></div>
+
+      <div class="grid-2">
+        <div class="chart-box"><svg id="barChartSvg" width="540" height="270" viewBox="0 0 540 270"></svg></div>
+        <div class="chart-box"><svg id="scatterChartSvg" width="540" height="270" viewBox="0 0 540 270"></svg></div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:12px;">
+        <table>
+          <thead>
+            <tr><th>Thuật toán</th><th>Kích thước nén</th><th>Tỷ lệ</th><th>Tiết kiệm</th><th>Bit/byte</th><th>Thời gian (ms)</th><th>Kiểm tra SHA-256</th></tr>
+          </thead>
+          <tbody id="pyBenchBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Chạy đo trực tiếp ngay trên trình duyệt</h2>
+      <p class="hint">Chạy lại cả 4 thuật toán JavaScript cùng <code class="inline">gzip</code> của trình duyệt trên 5 file mẫu (cố định <code class="inline">seed = 42</code>), đối chiếu SHA-256 trực tiếp và tải file CSV.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="runLiveBenchmark()">Bắt đầu đo</button>
+        <button class="btn" id="exportCsvBtn" disabled onclick="exportBenchCsv()">Tải bảng kết quả (.csv)</button>
+        <span id="benchStatus" style="font-size:0.85rem; color:var(--muted);"></span>
+      </div>
+      <div class="table-wrap" style="margin-top:10px; max-height:300px;">
+        <table>
+          <thead>
+            <tr><th>File mẫu</th><th>Cách nén</th><th>Cỡ nén (B)</th><th>Tỷ lệ</th><th>Thời gian (ms)</th><th>Tốc độ (MB/s)</th><th>SHA-256</th></tr>
+          </thead>
+          <tbody id="liveBenchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: GIẢI THÍCH & CHỨNG MINH -->
+  <section id="tab-proofs" class="tab-pane">
+    <div class="card">
+      <h2>Tóm tắt lý thuyết &amp; chứng minh</h2>
+      <p class="hint">Phần này ghi lại ngắn gọn ý tưởng chính đằng sau các thuật toán trong ZipLab và định dạng file <code class="inline">.zlab</code>.</p>
+
+      <details class="proof-item" open>
+        <summary>1. Thuật toán Huffman tĩnh và độ phức tạp O(|&Sigma;| log |&Sigma;|)</summary>
+        <div class="proof-body">
+          <p>Đếm tần suất xuất hiện của từng byte trong file, đưa tất cả vào một <strong>Min-Heap</strong> tự cài đặt (<code class="inline">heap.py</code>). Mỗi vòng lặp lấy ra 2 nút có tần suất nhỏ nhất, gộp lại thành nút cha có tổng tần suất, rồi đẩy ngược vào heap cho đến khi còn đúng 1 gốc.</p>
+          <p>Với bảng chữ cái cỡ <code class="inline">|&Sigma;| &le; 256</code>, thao tác đẩy/lấy diễn ra khoảng <code class="inline">2|&Sigma;|</code> lần, mỗi lần tốn <code class="inline">O(log |&Sigma;|)</code> nên tổng chi phí dựng cây là <strong>O(|&Sigma;| log |&Sigma;|)</strong>.</p>
+          <p>Bổ đề trao đổi: nếu ký tự <code class="inline">x</code> ít gặp hơn <code class="inline">a</code> (<code class="inline">f_x &le; f_a</code>) nhưng lại nằm nông hơn (<code class="inline">d_x &le; d_a</code>), ta đổi chỗ hai lá đó thì tổng số bit chỉ có giảm hoặc giữ nguyên.</p>
+        </div>
+      </details>
+
+      <details class="proof-item">
+        <summary>2. Bất đẳng thức Kraft và cận Shannon H &le; L &lt; H + 1</summary>
+        <div class="proof-body">
+          <p>Với mọi mã tiền tố nhị phân (không có từ mã nào là tiền tố của từ mã khác), độ dài các từ mã <code class="inline">&#x2113;_i</code> luôn thỏa mãn <strong>&Sigma; 2<sup>&minus;&#x2113;<sub>i</sub></sup> &le; 1</strong>. Khi cây là cây nhị phân đầy đủ (như cây Huffman có từ 2 ký tự trở lên), dấu bằng xảy ra.</p>
+          <p>Từ đó entropy Shannon <code class="inline">H = &minus;&Sigma; p_i log2(p_i)</code> luôn là cận dưới của độ dài trung bình <code class="inline">L</code>, và Huffman không bao giờ tệ hơn <code class="inline">H + 1</code> bit mỗi ký tự. File ngẫu nhiên có <code class="inline">H &asymp; 7.99</code> bit/byte nên không nén nhỏ hơn được nữa.</p>
+        </div>
+      </details>
+
+      <details class="proof-item">
+        <summary>3. Mã Huffman chính tắc (Canonical Huffman)</summary>
+        <div class="proof-body">
+          <p>Thay vì lưu cả cấu trúc cây rườm rà trong header file, ZipLab chỉ lưu cặp <code class="inline">(ký tự, độ dài &#x2113;)</code>. Cả bên nén lẫn bên giải nén đều sắp xếp danh sách theo <em>độ dài tăng dần</em> (nếu bằng nhau thì xếp theo giá trị byte tăng dần) rồi gán mã từ <code class="inline">0</code>, tăng thêm <code class="inline">1</code> và dịch trái mỗi khi độ dài tăng.</p>
+          <p>Nhờ vậy header gọn hơn và đảm bảo file <code class="inline">.zlab</code> tạo từ trình duyệt giải nén được y hệt bằng CLI Python.</p>
+        </div>
+      </details>
+
+      <details class="proof-item">
+        <summary>4. LZ77 cửa sổ trượt &amp; Huffman thích nghi (FGK)</summary>
+        <div class="proof-body">
+          <p><strong>LZ77:</strong> dùng bảng băm 3 byte để tìm nhanh đoạn trùng dài nhất trong <code class="inline">32 KB</code> dữ liệu ngay phía trước. Đoạn trùng dài từ 3 byte trở lên được thay bằng cặp <code class="inline">(khoảng lùi d, độ dài l)</code>, sau đó mã hóa lại bằng Huffman chính tắc. Cách này nén cực tốt văn bản lặp, code và ảnh mảng phẳng.</p>
+          <p><strong>FGK (Huffman thích nghi):</strong> chỉ đọc dữ liệu 1 lượt, vừa nén vừa cập nhật cây theo thời gian thực. Để giữ cây luôn tối ưu, thuật toán giữ <em>tính chất anh em</em> (sibling property): các nút đánh số thứ tự có trọng số không giảm dần. Hàm <code class="inline">verify_sibling_property()</code> kiểm tra bất biến này trực tiếp khi chạy.</p>
+        </div>
+      </details>
+
+      <details class="proof-item">
+        <summary>5. Định dạng .zlab, Mã số học mở rộng &amp; Chứng minh Lean 4</summary>
+        <div class="proof-body">
+          <pre>Offset  Cỡ     Trường     Ý nghĩa
+0       4 B    magic      "ZLAB" (0x5A 0x4C 0x41 0x42)
+4       1 B    version    0x01
+5       1 B    mode       1=Huffman tĩnh | 2=FGK | 3=LZ77+Huffman | 4=Mã số học
+6       2 B    nameLen    Độ dài tên file UTF-8 (uint16 big-endian)
+8       4 B    origLen    Kích thước gốc theo byte (uint32 big-endian)
+12      4 B    crc32      CRC-32 IEEE 802.3 để phát hiện hỏng file (uint32 BE)
+16      N B    name       Tên file gốc UTF-8
+16+N    ...    payload    Dữ liệu bit đã nén (nếu là thư mục sẽ bọc trong ZDIR\x01)</pre>
+          <p><strong>Mã số học 30-bit (mở rộng):</strong> gán cả chuỗi byte thành một khoảng con trong <code class="inline">[0, 1)</code> nên không bị kẹt ở mức tối thiểu 1 bit/ký tự như Huffman. Bạn có thể bấm nút <em>Lệch 95/5</em> ở Tab 1 để thấy sự khác biệt ngay.</p>
+          <p><strong>Chứng minh hình thức bằng Lean 4:</strong> tệp <a href="https://github.com/25112214-minhhoang/toanrr/blob/main/lean/ZipLabProofs.lean" target="_blank" rel="noopener"><code class="inline">lean/ZipLabProofs.lean</code></a> chứng minh hai định lý nền tảng (<code class="inline">kraft_cay_nhi_phan</code> và <code class="inline">bo_de_trao_doi_huffman</code>) không dùng <code class="inline">sorry</code> hay <code class="inline">Mathlib</code>, được kiểm tra tự động bằng GitHub Actions (Lean 4 v4.37.1).</p>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>ZipLab v1.0 · Đề tài 30 Toán rời rạc · Minh Hoàng (25112214-minhhoang)</span>
+  <span>Định dạng <code>.zlab</code> tương thích giữa Web và CLI Python · Giấy phép MIT</span>
+</footer>
+
+<script>
+"use strict";
+
+// ============================================================
+// LÕI THUẬT TOÁN (tự cài đặt, không dùng thư viện nén ngoài)
+// ============================================================
+
+const CRC32_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function sha256Hex(bytes) {
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function escapeXml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function fmtSize(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(2)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+class BitWriter {
+  constructor() { this.bytes = []; this.cur = 0; this.bits = 0; }
+  writeBit(b) {
+    this.cur = (this.cur << 1) | (b & 1);
+    if (++this.bits === 8) { this.bytes.push(this.cur); this.cur = 0; this.bits = 0; }
+  }
+  writeBits(val, n) { for (let i = n - 1; i >= 0; i--) this.writeBit((val >>> i) & 1); }
+  finish() { if (this.bits > 0) this.bytes.push(this.cur << (8 - this.bits)); return new Uint8Array(this.bytes); }
+}
+
+class BitReader {
+  constructor(bytes, offset = 0) { this.bytes = bytes; this.pos = offset; this.cur = 0; this.bits = 0; }
+  readBit() {
+    if (this.bits === 0) { this.cur = this.pos < this.bytes.length ? this.bytes[this.pos++] : 0; this.bits = 8; }
+    this.bits--;
+    return (this.cur >>> this.bits) & 1;
+  }
+  readBits(n) { let v = 0; for (let i = 0; i < n; i++) v = (v * 2) + this.readBit(); return v; }
+}
+
+class MinHeap {
+  constructor(cmp) { this.a = []; this.cmp = cmp; }
+  get size() { return this.a.length; }
+  push(x) {
+    const a = this.a; a.push(x); let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.cmp(a[i], a[p]) >= 0) break;
+      [a[i], a[p]] = [a[p], a[i]]; i = p;
+    }
+  }
+  pop() {
+    const a = this.a; const top = a[0]; const last = a.pop();
+    if (a.length > 0) {
+      a[0] = last; let i = 0;
+      while (true) {
+        let l = 2 * i + 1, r = 2 * i + 2, s = i;
+        if (l < a.length && this.cmp(a[l], a[s]) < 0) s = l;
+        if (r < a.length && this.cmp(a[r], a[s]) < 0) s = r;
+        if (s === i) break;
+        [a[i], a[s]] = [a[s], a[i]]; i = s;
+      }
+    }
+    return top;
+  }
+}
+
+function buildCanonicalCodes(lengthsMap) {
+  const items = Array.from(lengthsMap.entries()).sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+  const codes = new Map();
+  let code = 0, prevLen = 0;
+  for (const [sym, len] of items) {
+    code <<= (len - prevLen);
+    codes.set(sym, { code, len });
+    code++;
+    prevLen = len;
+  }
+  return codes;
+}
+
+function buildHuffmanFromFreq(freqMap) {
+  const entries = Array.from(freqMap.entries()).filter(([, f]) => f > 0);
+  if (entries.length === 0) return { root: null, lengths: new Map(), codes: new Map() };
+  if (entries.length === 1) {
+    const [sym, freq] = entries[0];
+    return { root: { sym, freq, left: null, right: null }, lengths: new Map([[sym, 1]]), codes: new Map([[sym, { code: 0, len: 1 }]]) };
+  }
+  let uid = 0;
+  const heap = new MinHeap((x, y) => (x.freq - y.freq) || (x.uid - y.uid));
+  for (const [sym, freq] of entries) heap.push({ sym, freq, uid: uid++, left: null, right: null });
+  while (heap.size > 1) {
+    const a = heap.pop(), b = heap.pop();
+    heap.push({ sym: -1, freq: a.freq + b.freq, uid: uid++, left: a, right: b });
+  }
+  const root = heap.pop();
+  const lengths = new Map();
+  const walk = (n, d) => {
+    if (!n.left && !n.right) { lengths.set(n.sym, d); return; }
+    if (n.left) walk(n.left, d + 1);
+    if (n.right) walk(n.right, d + 1);
+  };
+  walk(root, 0);
+  return { root, lengths, codes: buildCanonicalCodes(lengths) };
+}
+
+function buildDecodeTreeFromCanonical(codesMap) {
+  const root = { left: null, right: null, sym: -1 };
+  for (const [sym, { code, len }] of codesMap.entries()) {
+    let cur = root;
+    for (let i = len - 1; i >= 0; i--) {
+      const bit = (code >>> i) & 1;
+      if (bit === 0) { if (!cur.left) cur.left = { left: null, right: null, sym: -1 }; cur = cur.left; }
+      else { if (!cur.right) cur.right = { left: null, right: null, sym: -1 }; cur = cur.right; }
+    }
+    cur.sym = sym;
+  }
+  return root;
+}
+
+function encodeStaticHuffman(data) {
+  if (!data.length) return { payload: new Uint8Array(0), meta: { root: null, freq: new Map(), lengths: new Map(), codes: new Map() } };
+  const freq = new Map();
+  for (let i = 0; i < data.length; i++) freq.set(data[i], (freq.get(data[i]) || 0) + 1);
+  const { root, lengths, codes } = buildHuffmanFromFreq(freq);
+  const bw = new BitWriter();
+  bw.writeBits(lengths.size, 16);
+  for (const [sym, len] of Array.from(lengths.entries()).sort((a, b) => a[0] - b[0])) {
+    bw.writeBits(sym, 8); bw.writeBits(len, 8);
+  }
+  for (let i = 0; i < data.length; i++) { const c = codes.get(data[i]); bw.writeBits(c.code, c.len); }
+  return { payload: bw.finish(), meta: { root, freq, lengths, codes } };
+}
+
+function decodeStaticHuffman(payload, origLen) {
+  if (origLen === 0) return new Uint8Array(0);
+  const br = new BitReader(payload);
+  const count = br.readBits(16);
+  const lengths = new Map();
+  for (let i = 0; i < count; i++) { const sym = br.readBits(8), len = br.readBits(8); lengths.set(sym, len); }
+  const tree = buildDecodeTreeFromCanonical(buildCanonicalCodes(lengths));
+  const out = new Uint8Array(origLen);
+  for (let i = 0; i < origLen; i++) {
+    let cur = tree;
+    while (cur.sym === -1) {
+      cur = br.readBit() === 0 ? cur.left : cur.right;
+      if (!cur) throw new Error("Luồng bit Huffman bị hỏng.");
+    }
+    out[i] = cur.sym;
+  }
+  return out;
+}
+
+class AdaptiveHuffmanFGK {
+  constructor() {
+    this.MAX_ORDER = 512;
+    this.orderList = new Array(513).fill(null);
+    this.symNode = new Array(256).fill(null);
+    this.root = { order: 512, weight: 0, sym: -2, parent: null, left: null, right: null };
+    this.nyt = this.root;
+    this.orderList[512] = this.root;
+    this.minOrder = 512;
+  }
+  getCodeBits(node) {
+    const bits = []; let cur = node;
+    while (cur.parent) { bits.push(cur === cur.parent.left ? 0 : 1); cur = cur.parent; }
+    return bits.reverse();
+  }
+  swapNodes(a, b) {
+    const pa = a.parent, pb = b.parent;
+    if (pa.left === a) pa.left = b; else pa.right = b;
+    if (pb.left === b) pb.left = a; else pb.right = a;
+    a.parent = pb; b.parent = pa;
+    const tmp = a.order; a.order = b.order; b.order = tmp;
+    this.orderList[a.order] = a; this.orderList[b.order] = b;
+  }
+  update(node) {
+    let cur = node;
+    while (cur) {
+      let leader = cur;
+      for (let o = cur.order + 1; o <= this.MAX_ORDER; o++) {
+        const cand = this.orderList[o];
+        if (cand && cand.weight === cur.weight) leader = cand;
+      }
+      if (leader !== cur && leader !== cur.parent && cur !== this.root) this.swapNodes(cur, leader);
+      cur.weight++; cur = cur.parent;
+    }
+  }
+  splitNYT(sym) {
+    const oldNyt = this.nyt;
+    const newNyt = { order: oldNyt.order - 2, weight: 0, sym: -2, parent: oldNyt, left: null, right: null };
+    const leaf = { order: oldNyt.order - 1, weight: 0, sym, parent: oldNyt, left: null, right: null };
+    oldNyt.sym = -1; oldNyt.left = newNyt; oldNyt.right = leaf;
+    this.orderList[newNyt.order] = newNyt; this.orderList[leaf.order] = leaf;
+    this.symNode[sym] = leaf; this.nyt = newNyt; this.minOrder = newNyt.order;
+    return leaf;
+  }
+  verifySiblingProperty() {
+    for (let o = this.minOrder; o < this.MAX_ORDER; o++) {
+      const a = this.orderList[o], b = this.orderList[o + 1];
+      if (!a || !b || a.weight > b.weight) return false;
+      if (a.sym === -1 && a.weight !== a.left.weight + a.right.weight) return false;
+    }
+    return true;
+  }
+}
+
+function encodeAdaptiveHuffman(data) {
+  if (!data.length) return { payload: new Uint8Array(0), meta: { siblingOk: true } };
+  const fgk = new AdaptiveHuffmanFGK();
+  const bw = new BitWriter();
+  let siblingOk = true;
+  const checkStep = Math.max(1, Math.floor(data.length / 20));
+  for (let i = 0; i < data.length; i++) {
+    const b = data[i];
+    if (fgk.symNode[b]) {
+      for (const bit of fgk.getCodeBits(fgk.symNode[b])) bw.writeBit(bit);
+      fgk.update(fgk.symNode[b]);
+    } else {
+      for (const bit of fgk.getCodeBits(fgk.nyt)) bw.writeBit(bit);
+      bw.writeBits(b, 8);
+      fgk.update(fgk.splitNYT(b));
+    }
+    if (i % checkStep === 0 && !fgk.verifySiblingProperty()) siblingOk = false;
+  }
+  if (!fgk.verifySiblingProperty()) siblingOk = false;
+  return { payload: bw.finish(), meta: { siblingOk } };
+}
+
+function decodeAdaptiveHuffman(payload, origLen) {
+  if (origLen === 0) return new Uint8Array(0);
+  const fgk = new AdaptiveHuffmanFGK();
+  const br = new BitReader(payload);
+  const out = new Uint8Array(origLen);
+  for (let i = 0; i < origLen; i++) {
+    let cur = fgk.root;
+    while (cur.sym === -1) {
+      cur = br.readBit() === 0 ? cur.left : cur.right;
+      if (!cur) throw new Error("Luồng bit FGK bị hỏng.");
+    }
+    let b;
+    if (cur.sym === -2) { b = br.readBits(8); fgk.update(fgk.splitNYT(b)); }
+    else { b = cur.sym; fgk.update(cur); }
+    out[i] = b;
+  }
+  return out;
+}
+
+function lz77Tokenize(data, win = 32768, minM = 3, maxM = 258, maxChain = 64) {
+  const n = data.length;
+  const head = new Int32Array(32768).fill(-1);
+  const prev = new Int32Array(n).fill(-1);
+  const tokens = [];
+  const hash3 = (i) => (((data[i] << 10) ^ (data[i + 1] << 5) ^ data[i + 2]) & 0x7FFF);
+  let i = 0, matchCount = 0;
+  while (i < n) {
+    let bestLen = 0, bestDist = 0;
+    if (i + minM <= n) {
+      const h = hash3(i); let pos = head[h], steps = 0;
+      while (pos !== -1 && (i - pos) <= win && steps++ < maxChain) {
+        let len = 0; const maxL = Math.min(maxM, n - i);
+        while (len < maxL && data[pos + len] === data[i + len]) len++;
+        if (len >= minM && len > bestLen) { bestLen = len; bestDist = i - pos; if (bestLen === maxL) break; }
+        pos = prev[pos];
+      }
+    }
+    if (bestLen >= minM) {
+      tokens.push({ sym: 256 + (bestLen - minM), pos: i, len: bestLen, dist: bestDist });
+      matchCount++;
+      const end = Math.min(i + bestLen, n - minM + 1);
+      for (let k = i; k < end; k++) { const hk = hash3(k); prev[k] = head[hk]; head[hk] = k; }
+      i += bestLen;
+    } else {
+      tokens.push({ sym: data[i], pos: i, len: 1, dist: 0 });
+      if (i + minM <= n) { const h = hash3(i); prev[i] = head[h]; head[h] = i; }
+      i++;
+    }
+  }
+  return { tokens, matchCount };
+}
+
+function encodeLZ77Huffman(data) {
+  if (!data.length) return { payload: new Uint8Array(0), meta: { tokenCount: 0, matchCount: 0 } };
+  const { tokens, matchCount } = lz77Tokenize(data, 32768, 3, 258, 64);
+  const freq = new Map();
+  for (const t of tokens) freq.set(t.sym, (freq.get(t.sym) || 0) + 1);
+  const { lengths, codes } = buildHuffmanFromFreq(freq);
+  const bw = new BitWriter();
+  bw.writeBits(lengths.size, 16);
+  for (const [sym, len] of Array.from(lengths.entries()).sort((a, b) => a[0] - b[0])) {
+    bw.writeBits(sym, 16); bw.writeBits(len, 8);
+  }
+  for (const t of tokens) {
+    const c = codes.get(t.sym); bw.writeBits(c.code, c.len);
+    if (t.sym >= 256) bw.writeBits(t.dist - 1, 15);
+  }
+  return { payload: bw.finish(), meta: { tokenCount: tokens.length, matchCount } };
+}
+
+function decodeLZ77Huffman(payload, origLen) {
+  if (origLen === 0) return new Uint8Array(0);
+  const br = new BitReader(payload);
+  const count = br.readBits(16);
+  const lengths = new Map();
+  for (let i = 0; i < count; i++) lengths.set(br.readBits(16), br.readBits(8));
+  const tree = buildDecodeTreeFromCanonical(buildCanonicalCodes(lengths));
+  const out = new Uint8Array(origLen);
+  let pos = 0;
+  while (pos < origLen) {
+    let cur = tree;
+    while (cur.sym === -1) {
+      cur = br.readBit() === 0 ? cur.left : cur.right;
+      if (!cur) throw new Error("Luồng bit LZ77+Huffman bị hỏng.");
+    }
+    if (cur.sym < 256) out[pos++] = cur.sym;
+    else {
+      const len = cur.sym - 256 + 3;
+      const dist = br.readBits(15) + 1;
+      if (dist <= 0 || dist > pos || pos + len > origLen) throw new Error("Tham chiếu ngược LZ77 không hợp lệ.");
+      for (let k = 0; k < len; k++) out[pos] = out[pos - dist], pos++;
+    }
+  }
+  return out;
+}
+
+const AC_TOP = 1073741824, AC_HALF = 536870912, AC_Q = 268435456, AC_3Q = 805306368;
+function buildScaledFreq(data) {
+  const raw = new Int32Array(256);
+  for (let i = 0; i < data.length; i++) raw[data[i]]++;
+  const maxTotal = 16000;
+  const scaled = new Int32Array(256);
+  let total = 0;
+  if (data.length <= maxTotal) {
+    for (let i = 0; i < 256; i++) { scaled[i] = raw[i]; total += raw[i]; }
+  } else {
+    const scale = maxTotal / data.length;
+    for (let i = 0; i < 256; i++) if (raw[i] > 0) { scaled[i] = Math.max(1, Math.floor(raw[i] * scale)); total += scaled[i]; }
+  }
+  const cum = new Int32Array(257);
+  for (let i = 0; i < 256; i++) cum[i + 1] = cum[i] + scaled[i];
+  return { scaled, cum, total };
+}
+
+function encodeArithmetic(data) {
+  if (!data.length) return { payload: new Uint8Array(0), meta: {} };
+  const bw = new BitWriter();
+  const { scaled, cum, total } = buildScaledFreq(data);
+  const active = [];
+  for (let i = 0; i < 256; i++) if (scaled[i] > 0) active.push([i, scaled[i]]);
+  bw.writeBits(active.length, 16);
+  for (const [sym, f] of active) { bw.writeBits(sym, 8); bw.writeBits(f, 16); }
+  let low = 0, high = AC_TOP - 1, pending = 0;
+  const emit = (b) => { bw.writeBit(b); while (pending > 0) { bw.writeBit(b ^ 1); pending--; } };
+  for (let i = 0; i < data.length; i++) {
+    const s = data[i]; const range = high - low + 1;
+    high = low + Math.floor((range * cum[s + 1]) / total) - 1;
+    low = low + Math.floor((range * cum[s]) / total);
+    while (true) {
+      if (high < AC_HALF) { emit(0); low *= 2; high = high * 2 + 1; }
+      else if (low >= AC_HALF) { emit(1); low = (low - AC_HALF) * 2; high = (high - AC_HALF) * 2 + 1; }
+      else if (low >= AC_Q && high < AC_3Q) { pending++; low = (low - AC_Q) * 2; high = (high - AC_Q) * 2 + 1; }
+      else break;
+    }
+  }
+  pending++; emit(low < AC_Q ? 0 : 1);
+  return { payload: bw.finish(), meta: {} };
+}
+
+function decodeArithmetic(payload, origLen) {
+  if (origLen === 0) return new Uint8Array(0);
+  const br = new BitReader(payload);
+  const activeCount = br.readBits(16);
+  const scaled = new Int32Array(256);
+  for (let i = 0; i < activeCount; i++) { const sym = br.readBits(8), f = br.readBits(16); scaled[sym] = f; }
+  const cum = new Int32Array(257);
+  for (let i = 0; i < 256; i++) cum[i + 1] = cum[i] + scaled[i];
+  const total = cum[256];
+  if (total <= 0) throw new Error("Header mã số học bị hỏng.");
+  let low = 0, high = AC_TOP - 1, val = br.readBits(30);
+  const out = new Uint8Array(origLen);
+  for (let i = 0; i < origLen; i++) {
+    const range = high - low + 1;
+    const sc = Math.floor(((val - low + 1) * total - 1) / range);
+    let lo = 0, hi = 255;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (cum[mid] <= sc) lo = mid; else hi = mid - 1; }
+    const s = lo; out[i] = s;
+    high = low + Math.floor((range * cum[s + 1]) / total) - 1;
+    low = low + Math.floor((range * cum[s]) / total);
+    while (true) {
+      if (high < AC_HALF) { low *= 2; high = high * 2 + 1; val = val * 2 + br.readBit(); }
+      else if (low >= AC_HALF) { low = (low - AC_HALF) * 2; high = (high - AC_HALF) * 2 + 1; val = (val - AC_HALF) * 2 + br.readBit(); }
+      else if (low >= AC_Q && high < AC_3Q) { low = (low - AC_Q) * 2; high = (high - AC_Q) * 2 + 1; val = (val - AC_Q) * 2 + br.readBit(); }
+      else break;
+    }
+  }
+  return out;
+}
+
+// ============================================================
+// ĐÓNG GÓI .ZLAB VÀ THƯ MỤC ZDIR (tương thích Python CLI)
+// ============================================================
+
+const ZDIR_MAGIC = [0x5A, 0x44, 0x49, 0x52, 0x01]; // "ZDIR\x01"
+
+function isZdir(bytes) {
+  if (bytes.length < 5) return false;
+  for (let i = 0; i < 5; i++) if (bytes[i] !== ZDIR_MAGIC[i]) return false;
+  return true;
+}
+
+async function packDirectoryFiles(fileList) {
+  const entries = [];
+  for (const f of fileList) {
+    const rel = f.webkitRelativePath || f.name;
+    entries.push({ rel, data: new Uint8Array(await f.arrayBuffer()) });
+  }
+  entries.sort((a, b) => a.rel.localeCompare(b.rel));
+  const enc = new TextEncoder();
+  let totalSize = 5 + 4;
+  const packed = entries.map(e => {
+    const nb = enc.encode(e.rel);
+    totalSize += 6 + nb.length + e.data.length;
+    return { nb, data: e.data };
+  });
+  const out = new Uint8Array(totalSize);
+  const dv = new DataView(out.buffer);
+  out.set(ZDIR_MAGIC, 0);
+  dv.setUint32(5, packed.length, false);
+  let off = 9;
+  for (const p of packed) {
+    dv.setUint16(off, p.nb.length, false);
+    dv.setUint32(off + 2, p.data.length, false);
+    off += 6;
+    out.set(p.nb, off); off += p.nb.length;
+    out.set(p.data, off); off += p.data.length;
+  }
+  const folderName = (entries[0]?.rel.split("/")[0]) || "thumuc";
+  return { bytes: out, name: folderName, fileCount: packed.length };
+}
+
+function packZlab(data, mode, filename) {
+  const nameBytes = new TextEncoder().encode(filename || "data.bin");
+  let res;
+  if (mode === 1) res = encodeStaticHuffman(data);
+  else if (mode === 2) res = encodeAdaptiveHuffman(data);
+  else if (mode === 3) res = encodeLZ77Huffman(data);
+  else if (mode === 4) res = encodeArithmetic(data);
+  else throw new Error("Chế độ nén không hợp lệ: " + mode);
+  const checksum = crc32(data);
+  const hdrLen = 16 + nameBytes.length;
+  const out = new Uint8Array(hdrLen + res.payload.length);
+  const dv = new DataView(out.buffer);
+  out[0] = 0x5A; out[1] = 0x4C; out[2] = 0x41; out[3] = 0x42; // "ZLAB"
+  out[4] = 1; out[5] = mode;
+  dv.setUint16(6, nameBytes.length, false);
+  dv.setUint32(8, data.length, false);
+  dv.setUint32(12, checksum, false);
+  out.set(nameBytes, 16);
+  out.set(res.payload, hdrLen);
+  return { zlab: out, checksum, hdrLen, payloadLen: res.payload.length, meta: res.meta };
+}
+
+function unpackZlab(zlabBytes) {
+  if (zlabBytes.length < 16 || zlabBytes[0] !== 0x5A || zlabBytes[1] !== 0x4C || zlabBytes[2] !== 0x41 || zlabBytes[3] !== 0x42) {
+    throw new Error("Không phải file .zlab hợp lệ (thiếu magic 'ZLAB').");
+  }
+  const dv = new DataView(zlabBytes.buffer, zlabBytes.byteOffset, zlabBytes.byteLength);
+  const version = zlabBytes[4], mode = zlabBytes[5];
+  const nameLen = dv.getUint16(6, false);
+  const origLen = dv.getUint32(8, false);
+  const expectedCrc = dv.getUint32(12, false);
+  if (zlabBytes.length < 16 + nameLen) throw new Error("Header file .zlab bị cắt cụt.");
+  const filename = new TextDecoder().decode(zlabBytes.slice(16, 16 + nameLen));
+  const payload = zlabBytes.slice(16 + nameLen);
+  let restored;
+  if (mode === 1) restored = decodeStaticHuffman(payload, origLen);
+  else if (mode === 2) restored = decodeAdaptiveHuffman(payload, origLen);
+  else if (mode === 3) restored = decodeLZ77Huffman(payload, origLen);
+  else if (mode === 4) restored = decodeArithmetic(payload, origLen);
+  else throw new Error("Chế độ nén trong header không hỗ trợ: " + mode);
+  const actualCrc = crc32(restored);
+  if (actualCrc !== expectedCrc) {
+    throw new Error(
+      `CRC-32 không khớp!\n  Trong header: 0x${expectedCrc.toString(16).toUpperCase().padStart(8, "0")}\n  Tính lại    : 0x${actualCrc.toString(16).toUpperCase().padStart(8, "0")}`
+    );
+  }
+  return { version, mode, filename, origLen, checksum: actualCrc, payloadLen: payload.length, data: restored };
+}
+
+function analyzeEntropy(data) {
+  const freq = new Map();
+  for (let i = 0; i < data.length; i++) freq.set(data[i], (freq.get(data[i]) || 0) + 1);
+  const n = data.length;
+  let H = 0, L = 0, kraft = 0;
+  const { root, lengths, codes } = buildHuffmanFromFreq(freq);
+  for (const [sym, f] of freq.entries()) {
+    const p = f / n; H -= p * Math.log2(p);
+    const len = lengths.get(sym) || 0;
+    L += p * len; kraft += Math.pow(2, -len);
+  }
+  return { freq, root, lengths, codes, H, L, kraft, n };
+}
+
+// ============================================================
+// TRẠNG THÁI & ĐIỀU HƯỚNG GIAO DIỆN
+// ============================================================
+
+const MODE_NAMES = {
+  1: "Huffman tĩnh",
+  2: "FGK thích nghi",
+  3: "LZ77 + Huffman",
+  4: "Mã số học (mở rộng)"
+};
+
+let currentMode = 3;
+let currentInputBytes = new Uint8Array(0);
+let currentInputName = "vanban.txt";
+let pickedFileObj = null; // { bytes, name, label }
+let lastZlab = null, lastZlabName = "output.zlab";
+let lastRestored = null, lastRestoredName = "restored.bin";
+let lastGz = null, lastGzName = "output.gz";
+let lastBenchRows = [];
+
+// Trạng thái cây Huffman tương tác
+let treeState = { analysis: null, visCodes: new Map(), selectedSym: null, scale: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, bbox: { w: 600, h: 360 } };
+
+function switchTab(id, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (id === "lz77" && currentInputBytes.length) updateLz77Sim();
+  if (id === "bench") renderPythonBench();
+}
+
+function selectMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll("#modeGroup button").forEach(b => {
+    b.classList.toggle("selected", Number(b.dataset.mode) === mode);
+  });
+}
+
+function loadSample(kind) {
+  pickedFileObj = null;
+  document.getElementById("pickedFileInfo").textContent = "";
+  const el = document.getElementById("textInput");
+  if (kind === "vn") {
+    el.value = ("Toán rời rạc nghiên cứu các cấu trúc hữu hạn và rời rạc như tập hợp, đồ thị và cây. " +
+      "Cây Huffman giúp gán mã ngắn cho ký tự hay gặp và mã dài cho ký tự ít gặp. " +
+      "Khi kết hợp với cửa sổ trượt LZ77, dung lượng văn bản tiếng Việt thường giảm rất mạnh.\n").repeat(6);
+    currentInputName = "tiengviet.txt";
+  } else if (kind === "repeat") {
+    el.value = ("thuật toán nén không mất mát: LZ77 tìm chuỗi lặp trong cửa sổ trượt rồi mã hóa (lùi, dài). ").repeat(12);
+    currentInputName = "doan_lap.txt";
+  } else if (kind === "skew") {
+    el.value = "A".repeat(950) + "B".repeat(50);
+    currentInputName = "lech_95_5.txt";
+  } else if (kind === "code") {
+    el.value = ("function compress(buf, win = 32768) {\n  let out = [], i = 0;\n  while (i < buf.length) {\n    out.push(buf[i++]);\n  }\n  return out;\n}\n").repeat(8);
+    currentInputName = "code_mau.js";
+  }
+  runCompress();
+}
+
+// Kéo thả & chọn file / thư mục
+const dropzone = document.getElementById("dropzone");
+["dragenter", "dragover"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+["dragleave", "drop"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+dropzone.addEventListener("drop", async e => {
+  const file = e.dataTransfer?.files?.[0];
+  if (!file) return;
+  await handleChosenFile(file);
+});
+document.getElementById("fileInput").addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if (file) await handleChosenFile(file);
+});
+document.getElementById("dirInput").addEventListener("change", async e => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  const packed = await packDirectoryFiles(files);
+  pickedFileObj = { bytes: packed.bytes, name: packed.name, label: `Thư mục "${packed.name}" (${packed.fileCount} file, ${fmtSize(packed.bytes.length)})` };
+  document.getElementById("pickedFileInfo").textContent = "Đang dùng: " + pickedFileObj.label;
+  await runCompress();
+});
+
+async function handleChosenFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (file.name.toLowerCase().endsWith(".zlab")) {
+    await decompressUploadedZlab(bytes, file.name);
+    return;
+  }
+  pickedFileObj = { bytes, name: file.name, label: `File "${file.name}" (${fmtSize(bytes.length)})` };
+  document.getElementById("pickedFileInfo").textContent = "Đang dùng: " + pickedFileObj.label;
+  await runCompress();
+}
+
+async function decompressUploadedZlab(rawBytes, zlabName) {
+  const badge = document.getElementById("integrityBadge");
+  try {
+    const res = unpackZlab(rawBytes);
+    const hash = await sha256Hex(res.data);
+    lastRestored = res.data;
+    lastRestoredName = isZdir(res.data) ? res.filename + ".zdir" : res.filename;
+    document.getElementById("downloadRestoredBtn").disabled = false;
+    badge.className = "badge badge-ok";
+    badge.textContent = "Giải nén OK · CRC-32 khớp";
+    renderHeaderView(res.version, res.mode, res.filename, res.origLen, res.checksum, res.payloadLen);
+    document.getElementById("verifyLog").textContent =
+      `Đã giải nén file: ${zlabName}\n` +
+      `Kiểu nén       : ${MODE_NAMES[res.mode]}\n` +
+      `Tên file gốc   : ${res.filename}${isZdir(res.data) ? " (gói thư mục ZDIR — mở bằng CLI Python)" : ""}\n` +
+      `Kích thước gốc : ${res.origLen.toLocaleString()} byte\n` +
+      `CRC-32         : 0x${res.checksum.toString(16).toUpperCase().padStart(8, "0")} (khớp)\n` +
+      `SHA-256        : ${hash}`;
+    document.getElementById("actionHint").textContent = 'Bấm "Tải lại file sau giải nén" để lưu về máy.';
+  } catch (err) {
+    badge.className = "badge badge-err";
+    badge.textContent = "File bị lỗi";
+    document.getElementById("verifyLog").textContent = "Không giải nén được: " + err.message;
+  }
+}
+
+function getCurrentInput() {
+  if (pickedFileObj) return { bytes: pickedFileObj.bytes, name: pickedFileObj.name };
+  const txt = document.getElementById("textInput").value;
+  return { bytes: new TextEncoder().encode(txt), name: currentInputName || "vanban.txt" };
+}
+
+function renderHeaderView(version, mode, filename, origLen, checksum, payloadLen) {
+  const nameLen = new TextEncoder().encode(filename).length;
+  const cells = [
+    ["magic (4B)", "ZLAB"],
+    ["version (1B)", String(version)],
+    ["mode (1B)", `${mode} (${MODE_NAMES[mode]})`],
+    ["nameLen (2B)", `${nameLen} B`],
+    ["origLen (4B)", `${origLen.toLocaleString()} B`],
+    ["crc32 (4B)", `0x${checksum.toString(16).toUpperCase().padStart(8, "0")}`],
+    ["payload", `${payloadLen.toLocaleString()} B`]
+  ];
+  document.getElementById("headerView").innerHTML = cells.map(
+    ([k, v]) => `<div class="hdr-cell"><span class="name">${escapeXml(k)}</span><span class="val">${escapeXml(v)}</span></div>`
+  ).join("");
+}
+
+async function gzipBrowser(bytes) {
+  if (typeof CompressionStream === "undefined") return null;
+  const cs = new CompressionStream("gzip");
+  const w = cs.writable.getWriter();
+  w.write(bytes); w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+
+async function runCompress() {
+  const { bytes, name } = getCurrentInput();
+  currentInputBytes = bytes;
+  currentInputName = name;
+  const badge = document.getElementById("integrityBadge");
+  try {
+    const t0 = performance.now();
+    const { zlab, checksum, hdrLen, payloadLen, meta } = packZlab(bytes, currentMode, name);
+    const tComp = performance.now() - t0;
+
+    const t1 = performance.now();
+    const unpacked = unpackZlab(zlab);
+    const tDecomp = performance.now() - t1;
+
+    const hOrig = await sha256Hex(bytes);
+    const hRest = await sha256Hex(unpacked.data);
+    const match = hOrig === hRest;
+
+    lastZlab = zlab; lastZlabName = name + ".zlab";
+    lastRestored = unpacked.data; lastRestoredName = isZdir(unpacked.data) ? name + ".zdir" : unpacked.filename;
+    lastGz = await gzipBrowser(bytes); lastGzName = name + ".gz";
+
+    document.getElementById("downloadZlabBtn").disabled = false;
+    document.getElementById("flipBitBtn").disabled = zlab.length <= hdrLen;
+    document.getElementById("downloadRestoredBtn").disabled = false;
+    document.getElementById("downloadGzBtn").disabled = !lastGz;
+
+    const analysis = analyzeEntropy(bytes);
+    const savingPct = bytes.length ? (1 - zlab.length / bytes.length) * 100 : 0;
+    const bpb = bytes.length ? (zlab.length * 8 / bytes.length) : 0;
+    const ratioStr = bytes.length ? (zlab.length / bytes.length * 100).toFixed(1) + "%" : "—";
+
+    badge.className = match ? "badge badge-ok" : "badge badge-err";
+    badge.textContent = match ? "CRC-32 & SHA-256 khớp" : "Sai dữ liệu sau giải nén";
+
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi"><div class="k">Kích thước gốc</div><div class="v">${fmtSize(bytes.length)}</div><div class="sub">${analysis.freq.size} byte khác nhau</div></div>
+      <div class="kpi"><div class="k">File .zlab</div><div class="v">${fmtSize(zlab.length)}</div><div class="sub">${savingPct >= 0 ? "Giảm " + savingPct.toFixed(1) + "%" : "Tăng " + (-savingPct).toFixed(1) + "%"} (gồm ${hdrLen}B header)</div></div>
+      <div class="kpi"><div class="k">Tỷ lệ / Bit mỗi byte</div><div class="v">${ratioStr}</div><div class="sub">${bpb.toFixed(3)} bit/byte</div></div>
+      <div class="kpi"><div class="k">Entropy H / TB L</div><div class="v">${analysis.H.toFixed(3)}</div><div class="sub">L = ${analysis.L.toFixed(3)} · Kraft = ${analysis.kraft.toFixed(4)}</div></div>
+    `;
+
+    renderHeaderView(1, currentMode, name, bytes.length, checksum, payloadLen);
+
+    let log =
+      `Chế độ         : ${MODE_NAMES[currentMode]}\n` +
+      `File gốc       : ${name} (${bytes.length.toLocaleString()} byte)\n` +
+      `Sau nén        : ${zlab.length.toLocaleString()} byte (nén ${tComp.toFixed(2)} ms, giải nén ${tDecomp.toFixed(2)} ms)\n` +
+      `CRC-32         : 0x${checksum.toString(16).toUpperCase().padStart(8, "0")} (khớp)\n` +
+      `SHA-256 gốc    : ${hOrig}\n` +
+      `SHA-256 mở ra  : ${hRest}\n` +
+      `Kết luận       : ${match ? "Khớp hoàn toàn từng bit." : "Lệch dữ liệu!"}`;
+    if (currentMode === 2) log += `\nTính chất anh em FGK: ${meta.siblingOk ? "hợp lệ" : "bị vi phạm"}`;
+    if (currentMode === 3) log += `\nSố token LZ77  : ${meta.tokenCount} (${meta.matchCount} cặp khớp lặp)`;
+    document.getElementById("verifyLog").textContent = log;
+    document.getElementById("actionHint").textContent = "";
+
+    // Bảng so sánh nhanh cả 4 chế độ trên dữ liệu hiện tại (nếu không quá lớn)
+    const quickBody = document.getElementById("quickCompareBody");
+    if (bytes.length <= 80000) {
+      let rowsHtml = "";
+      for (const m of [1, 2, 3, 4]) {
+        const tm0 = performance.now();
+        const r = packZlab(bytes, m, name);
+        const ms = performance.now() - tm0;
+        const pct = bytes.length ? (r.zlab.length / bytes.length * 100) : 0;
+        const save = 100 - pct;
+        const bp = bytes.length ? (r.zlab.length * 8 / bytes.length) : 0;
+        rowsHtml += `<tr class="clickable ${m === currentMode ? "active-row" : ""}" onclick="selectMode(${m}); runCompress();">
+          <td>${MODE_NAMES[m]}</td>
+          <td class="mono">${r.zlab.length.toLocaleString()}</td>
+          <td class="mono">${pct.toFixed(1)}%</td>
+          <td class="mono ${save >= 0 ? "ok-text" : "warn-text"}">${save >= 0 ? "-" + save.toFixed(1) + "%" : "+" + (-save).toFixed(1) + "%"}</td>
+          <td class="mono">${bp.toFixed(3)}</td>
+          <td class="mono">${ms.toFixed(1)} ms</td>
+        </tr>`;
+      }
+      quickBody.innerHTML = rowsHtml;
+    } else {
+      quickBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">File lớn hơn 80 KB nên bỏ qua bảng so sánh nhanh để tránh lag trình duyệt.</td></tr>`;
+    }
+
+    renderHuffmanTab(analysis);
+    if (document.getElementById("tab-lz77").classList.contains("active")) updateLz77Sim();
+  } catch (err) {
+    badge.className = "badge badge-err";
+    badge.textContent = "Lỗi";
+    document.getElementById("verifyLog").textContent = "Lỗi khi nén: " + err.message;
+  }
+}
+
+function simulateBitFlip() {
+  if (!lastZlab) return;
+  const tampered = new Uint8Array(lastZlab);
+  const pos = Math.min(tampered.length - 1, Math.floor(tampered.length / 2));
+  tampered[pos] ^= 0x01;
+  const badge = document.getElementById("integrityBadge");
+  try {
+    unpackZlab(tampered);
+    badge.className = "badge badge-warn";
+    badge.textContent = "Không phát hiện được (trùng hợp bit đệm cuối)";
+    document.getElementById("verifyLog").textContent = `Đã lật 1 bit tại byte #${pos} (có thể rơi vào bit đệm cuối byte không dùng tới).`;
+  } catch (err) {
+    const isCrc = String(err.message || "").includes("CRC-32");
+    badge.className = "badge badge-err";
+    badge.textContent = isCrc ? "Đã bắt được lỗi CRC-32" : "Đã bắt được lỗi luồng nén";
+    document.getElementById("verifyLog").textContent =
+      `Thử nghiệm làm hỏng 1 bit tại byte #${pos} (XOR 0x01):\n${err.message}\n=> ${isCrc ? "CRC-32 đã phát hiện dữ liệu bị thay đổi." : "Bộ giải mã đã chặn luồng bit hỏng ngay khi đọc."}`;
+  }
+}
+
+function triggerDownload(bytes, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes]));
+  a.download = name; a.click();
+}
+function downloadZlab() { if (lastZlab) triggerDownload(lastZlab, lastZlabName); }
+function downloadGzip() { if (lastGz) triggerDownload(lastGz, lastGzName); }
+function downloadRestored() { if (lastRestored) triggerDownload(lastRestored, lastRestoredName); }
+
+// ============================================================
+// TAB 2: CÂY HUFFMAN TƯƠNG TÁC + BẢNG MÃ CHÍNH TẮC
+// ============================================================
+
+function fmtByteChar(b) {
+  if (b === 32) return "␣ (space)";
+  if (b === 10) return "\\n";
+  if (b === 13) return "\\r";
+  if (b === 9) return "\\t";
+  if (b >= 33 && b <= 126) return String.fromCharCode(b);
+  return "·";
+}
+
+function renderHuffmanTab(analysis) {
+  treeState.analysis = analysis;
+  if (!analysis || !analysis.n) return;
+
+  const kraftOk = analysis.kraft <= 1 + 1e-9;
+  document.getElementById("kraftVal").textContent = `${analysis.kraft.toFixed(6)} (${kraftOk ? "đạt" : "lỗi"})`;
+  document.getElementById("kraftBar").style.width = `${Math.min(100, analysis.kraft * 100)}%`;
+
+  const shannonOk = analysis.L + 1e-9 >= analysis.H && analysis.L < analysis.H + 1 + 1e-9;
+  const sb = document.getElementById("shannonBadge");
+  sb.className = shannonOk ? "badge badge-ok" : "badge badge-err";
+  sb.textContent = shannonOk ? "Đạt H ≤ L < H + 1" : "Không đạt";
+  const pct = Math.max(0, Math.min(100, (analysis.L - analysis.H) * 100));
+  document.getElementById("shannonMarker").style.left = `calc(${pct.toFixed(1)}% - 2px)`;
+  document.getElementById("shannonMin").textContent = `H = ${analysis.H.toFixed(3)}`;
+  document.getElementById("shannonMid").textContent = `L = ${analysis.L.toFixed(3)} (+${(analysis.L - analysis.H).toFixed(3)})`;
+  document.getElementById("shannonMax").textContent = `H+1 = ${(analysis.H + 1).toFixed(3)}`;
+
+  // Bảng mã chính tắc
+  const sorted = Array.from(analysis.codes.entries()).sort((a, b) => (a[1].len - b[1].len) || (a[0] - b[0]));
+  document.getElementById("codeTableBody").innerHTML = sorted.map(([sym, { code, len }]) => {
+    const f = analysis.freq.get(sym), p = f / analysis.n;
+    const bin = code.toString(2).padStart(len, "0");
+    return `<tr class="clickable" data-sym="${sym}" onclick="selectSymbol(${sym})">
+      <td class="mono">0x${sym.toString(16).toUpperCase().padStart(2, "0")}</td>
+      <td class="mono">${escapeXml(fmtByteChar(sym))}</td>
+      <td class="mono">${f}</td>
+      <td class="mono">${p.toFixed(4)}</td>
+      <td class="mono">${len}</td>
+      <td class="mono" style="color:var(--navy);font-weight:700;">${bin}</td>
+      <td class="mono">${Math.pow(2, -len).toFixed(5)}</td>
+    </tr>`;
+  }).join("");
+
+  // Cây SVG (tối đa 32 byte hay gặp nhất cho rõ)
+  const MAX_LEAVES = 32;
+  const topEntries = Array.from(analysis.freq.entries()).sort((a, b) => b[1] - a[1]).slice(0, MAX_LEAVES);
+  const visInfo = buildHuffmanFromFreq(new Map(topEntries));
+  treeState.visRoot = visInfo.root;
+  treeState.visCodes = visInfo.codes;
+  treeState.selectedSym = null;
+  document.getElementById("treeNote").textContent = analysis.freq.size > MAX_LEAVES
+    ? `File có ${analysis.freq.size} byte khác nhau nên sơ đồ chỉ vẽ ${MAX_LEAVES} byte gặp nhiều nhất cho dễ nhìn (bảng mã bên dưới vẫn đầy đủ).`
+    : `Đang vẽ đầy đủ cả ${analysis.freq.size} byte. Cuộn chuột để phóng to/thu nhỏ, kéo chuột để di chuyển.`;
+  document.getElementById("selectedSymPill").textContent = "Chưa chọn ký tự nào";
+
+  drawInteractiveTree();
+  resetTreeView();
+}
+
+function selectSymbol(sym) {
+  treeState.selectedSym = sym;
+  document.querySelectorAll("#codeTableBody tr").forEach(tr => {
+    tr.classList.toggle("active-row", Number(tr.dataset.sym) === sym);
+  });
+  const c = treeState.analysis?.codes.get(sym);
+  if (c) {
+    const bin = c.code.toString(2).padStart(c.len, "0");
+    document.getElementById("selectedSymPill").textContent =
+      `0x${sym.toString(16).toUpperCase().padStart(2, "0")} (${fmtByteChar(sym)}) → mã: ${bin} (${c.len} bit)`;
+  }
+  drawInteractiveTree();
+}
+
+function drawInteractiveTree() {
+  const svg = document.getElementById("treeSvg");
+  const root = treeState.visRoot;
+  if (!root) { svg.innerHTML = ""; return; }
+
+  const nodes = [], edges = [];
+  let leafIdx = 0;
+  function layout(n, depth) {
+    if (!n.left && !n.right) {
+      const x = 44 + (leafIdx++) * 54;
+      const y = 38 + depth * 64;
+      const obj = { x, y, node: n, leaf: true, label: n.sym >= 33 && n.sym <= 126 ? String.fromCharCode(n.sym) : (n.sym === 32 ? "␣" : "x" + n.sym.toString(16).toUpperCase()) };
+      nodes.push(obj); return obj;
+    }
+    const L = layout(n.left, depth + 1), R = layout(n.right, depth + 1);
+    const obj = { x: (L.x + R.x) / 2, y: 38 + depth * 64, node: n, leaf: false, label: String(n.freq) };
+    nodes.push(obj);
+    edges.push({ p: obj, c: L, bit: "0" });
+    edges.push({ p: obj, c: R, bit: "1" });
+    return obj;
+  }
+  layout(root, 0);
+
+  // Tìm tập cạnh/nút thuộc đường đi đến ký tự đang chọn
+  const activeNodes = new Set();
+  const activeEdges = new Set();
+  if (treeState.selectedSym !== null) {
+    function findPath(n) {
+      if (!n.left && !n.right) {
+        if (n.sym === treeState.selectedSym) { activeNodes.add(n); return true; }
+        return false;
+      }
+      if (n.left && findPath(n.left)) { activeNodes.add(n); activeEdges.add(n.left); return true; }
+      if (n.right && findPath(n.right)) { activeNodes.add(n); activeEdges.add(n.right); return true; }
+      return false;
+    }
+    findPath(root);
+  }
+
+  const maxX = Math.max(...nodes.map(n => n.x)) + 50;
+  const maxY = Math.max(...nodes.map(n => n.y)) + 54;
+  treeState.bbox = { w: maxX, h: maxY };
+
+  let out = `<g id="treeLayer" transform="translate(${treeState.tx},${treeState.ty}) scale(${treeState.scale})">`;
+  for (const e of edges) {
+    const hi = activeEdges.has(e.c.node);
+    out += `<line x1="${e.p.x}" y1="${e.p.y}" x2="${e.c.x}" y2="${e.c.y}" stroke="${hi ? "#157347" : "#9aa6b5"}" stroke-width="${hi ? 3 : 1.4}"/>`;
+    const mx = (e.p.x + e.c.x) / 2 + (e.bit === "0" ? -9 : 6);
+    const my = (e.p.y + e.c.y) / 2;
+    out += `<text x="${mx}" y="${my}" fill="${hi ? "#157347" : "#b45309"}" font-size="11" font-weight="700" font-family="monospace">${e.bit}</text>`;
+  }
+  for (const n of nodes) {
+    const hi = activeNodes.has(n.node);
+    const fill = hi ? "#157347" : (n.leaf ? "#163a5f" : "#ffffff");
+    const stroke = hi ? "#0f5132" : (n.leaf ? "#102a46" : "#64748b");
+    const txtColor = hi || n.leaf ? "#ffffff" : "#1e2430";
+    const clickAttr = n.leaf ? `style="cursor:pointer" onclick="selectSymbol(${n.node.sym})"` : "";
+    out += `<g ${clickAttr}>`;
+    out += `<circle cx="${n.x}" cy="${n.y}" r="${n.leaf ? 18 : 14}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+    out += `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${txtColor}" font-size="10.5" font-weight="600" font-family="monospace">${escapeXml(n.label)}</text>`;
+    if (n.leaf) out += `<text x="${n.x}" y="${n.y + 30}" text-anchor="middle" fill="#5d6778" font-size="9.5" font-family="monospace">${n.node.freq}</text>`;
+    out += `</g>`;
+  }
+  out += `</g>`;
+  svg.innerHTML = out;
+}
+
+function applyTreeTransform() {
+  const g = document.getElementById("treeLayer");
+  if (g) g.setAttribute("transform", `translate(${treeState.tx},${treeState.ty}) scale(${treeState.scale})`);
+}
+function zoomTree(factor) {
+  treeState.scale = Math.max(0.3, Math.min(3.5, treeState.scale * factor));
+  applyTreeTransform();
+}
+function resetTreeView() {
+  const vp = document.getElementById("treeViewport");
+  const vw = vp.clientWidth || 800, vh = vp.clientHeight || 400;
+  const s = Math.min(1, (vw - 24) / Math.max(1, treeState.bbox.w), (vh - 24) / Math.max(1, treeState.bbox.h));
+  treeState.scale = Math.max(0.35, s);
+  treeState.tx = (vw - treeState.bbox.w * treeState.scale) / 2;
+  treeState.ty = Math.max(10, (vh - treeState.bbox.h * treeState.scale) / 2);
+  applyTreeTransform();
+}
+
+const treeVp = document.getElementById("treeViewport");
+treeVp.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomTree(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+}, { passive: false });
+treeVp.addEventListener("pointerdown", e => {
+  if (e.target.closest("g[onclick]")) return;
+  treeState.dragging = true; treeState.sx = e.clientX - treeState.tx; treeState.sy = e.clientY - treeState.ty;
+});
+window.addEventListener("pointermove", e => {
+  if (!treeState.dragging) return;
+  treeState.tx = e.clientX - treeState.sx; treeState.ty = e.clientY - treeState.sy;
+  applyTreeTransform();
+});
+window.addEventListener("pointerup", () => { treeState.dragging = false; });
+
+// ============================================================
+// TAB 3: MÔ PHỎNG LZ77 (bấm lẫn rê chuột đều xem được)
+// ============================================================
+
+let lzSimTokens = [];
+let lzSimBytes = new Uint8Array(0);
+let lzSimWin = 256;
+
+function safeBytesText(bytes, start, end) {
+  let s = "";
+  for (let i = start; i < end; i++) {
+    const b = bytes[i];
+    if (b === 10) s += "↵";
+    else if (b === 13) s += "";
+    else if (b === 9) s += "→";
+    else if (b === 32) s += "·";
+    else if (b >= 33 && b <= 126) s += String.fromCharCode(b);
+    else s += `\\x${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+  return s;
+}
+
+function updateLz77Sim() {
+  const win = Number(document.getElementById("winSlider").value);
+  const minM = Number(document.getElementById("minMatchSlider").value);
+  document.getElementById("winLabel").textContent = `${win} byte`;
+  document.getElementById("minMatchLabel").textContent = `${minM} byte`;
+
+  const sliceLen = Math.min(currentInputBytes.length, 600);
+  lzSimBytes = currentInputBytes.slice(0, sliceLen);
+  lzSimWin = win;
+  const { tokens, matchCount } = lz77Tokenize(lzSimBytes, win, minM, 258, 64);
+  lzSimTokens = tokens;
+
+  const litCount = tokens.length - matchCount;
+  const matchedBytes = tokens.reduce((acc, t) => acc + (t.dist > 0 ? t.len : 0), 0);
+  const approxSaved = Math.max(0, matchedBytes - matchCount * 2);
+
+  document.getElementById("lzStats").innerHTML = `
+    <div class="kpi"><div class="k">Đoạn mô phỏng</div><div class="v">${sliceLen} B</div></div>
+    <div class="kpi"><div class="k">Tổng token</div><div class="v">${tokens.length}</div><div class="sub">${litCount} literal · ${matchCount} khớp</div></div>
+    <div class="kpi"><div class="k">Byte được thay</div><div class="v">${matchedBytes} B</div></div>
+    <div class="kpi"><div class="k">Giảm thô ước tính</div><div class="v">${sliceLen ? (approxSaved / sliceLen * 100).toFixed(1) : "0.0"}%</div><div class="sub">tạm tính mỗi cặp 2 byte</div></div>
+  `;
+
+  let html = "";
+  let litBuf = [];
+  const flushLit = () => {
+    if (!litBuf.length) return;
+    html += `<span class="lit-run">${escapeXml(safeBytesText(new Uint8Array(litBuf), 0, litBuf.length))}</span>`;
+    litBuf = [];
+  };
+  tokens.forEach((t, idx) => {
+    if (t.dist === 0) {
+      litBuf.push(t.sym);
+    } else {
+      flushLit();
+      html += `<span class="match-chip" data-idx="${idx}" onmouseover="inspectLzToken(${idx})" onclick="inspectLzToken(${idx}, true)">(${t.dist},${t.len})</span>`;
+    }
+  });
+  flushLit();
+  document.getElementById("lzStream").innerHTML = html || "Chưa có dữ liệu.";
+  document.getElementById("lzDetail").innerHTML = "Rê chuột hoặc bấm vào một ô màu vàng phía trên để xem đoạn gốc mà nó tham chiếu lại.";
+}
+
+function inspectLzToken(idx, pin = false) {
+  const t = lzSimTokens[idx];
+  if (!t || t.dist === 0) return;
+  document.querySelectorAll(".match-chip").forEach(el => {
+    el.classList.toggle("active", Number(el.dataset.idx) === idx);
+  });
+  const winStart = Math.max(0, t.pos - lzSimWin);
+  const srcStart = t.pos - t.dist;
+  const srcEnd = srcStart + t.len;
+  const before = safeBytesText(lzSimBytes, winStart, srcStart);
+  const matched = safeBytesText(lzSimBytes, srcStart, srcEnd);
+  const after = safeBytesText(lzSimBytes, srcEnd, t.pos);
+  document.getElementById("lzDetail").innerHTML =
+    `<strong>Token #${idx + 1} (${pin ? "đã ghim" : "đang xem"}):</strong> vị trí <code class="inline">pos=${t.pos}</code>, ` +
+    `lùi lại <code class="inline">d=${t.dist}</code> byte, chép <code class="inline">l=${t.len}</code> byte ` +
+    `(cửa sổ <code class="inline">[${winStart}, ${t.pos})</code>).` +
+    `<div class="window-preview">${escapeXml(before)}<mark>${escapeXml(matched)}</mark>${escapeXml(after)}</div>`;
+}
+
+// ============================================================
+// TAB 4: SỐ LIỆU PYTHON (từ CSV) + CHẠY ĐO TRỰC TIẾP
+// ============================================================
+
+const PY_BENCH = [
+  // [file, orig, algo, comp, ratio, speed, ms, H, L]
+  ["1_vanban_VN.txt", 23580, "Huffman tĩnh", 14898, 0.6318, 0.117, 192.22, 4.9720, 5.0038],
+  ["1_vanban_VN.txt", 23580, "FGK thích nghi", 15045, 0.6380, 0.018, 1257.35, 4.9720, null],
+  ["1_vanban_VN.txt", 23580, "LZ77 + Huffman", 601, 0.0255, 0.393, 57.26, 4.9720, null],
+  ["1_vanban_VN.txt", 23580, "Mã số học", 14863, 0.6303, 0.085, 265.36, 4.9720, null],
+  ["1_vanban_VN.txt", 23580, "gzip (chuẩn)", 360, 0.0153, 7.364, 3.05, 4.9720, null],
+  ["1_vanban_VN.txt", 23580, "xz / lzma", 332, 0.0141, 1.658, 13.56, 4.9720, null],
+
+  ["2_manguon.js", 17360, "Huffman tĩnh", 10412, 0.5998, 0.169, 98.23, 4.7039, 4.7500],
+  ["2_manguon.js", 17360, "FGK thích nghi", 10517, 0.6058, 0.024, 690.00, 4.7039, null],
+  ["2_manguon.js", 17360, "LZ77 + Huffman", 382, 0.0220, 0.231, 71.75, 4.7039, null],
+  ["2_manguon.js", 17360, "Mã số học", 10349, 0.5961, 0.086, 193.49, 4.7039, null],
+  ["2_manguon.js", 17360, "gzip (chuẩn)", 209, 0.0120, 72.328, 0.23, 4.7039, null],
+  ["2_manguon.js", 17360, "xz / lzma", 232, 0.0134, 1.427, 11.60, 4.7039, null],
+
+  ["3_dulieu.csv", 12422, "Huffman tĩnh", 7366, 0.5930, 0.138, 85.70, 4.6371, 4.6728],
+  ["3_dulieu.csv", 12422, "FGK thích nghi", 7332, 0.5902, 0.028, 419.07, 4.6371, null],
+  ["3_dulieu.csv", 12422, "LZ77 + Huffman", 3229, 0.2599, 0.065, 181.71, 4.6371, null],
+  ["3_dulieu.csv", 12422, "Mã số học", 7351, 0.5918, 0.077, 154.85, 4.6371, null],
+  ["3_dulieu.csv", 12422, "gzip (chuẩn)", 2416, 0.1945, 12.001, 0.99, 4.6371, null],
+  ["3_dulieu.csv", 12422, "xz / lzma", 1792, 0.1443, 0.662, 17.90, 4.6371, null],
+
+  ["4_anh_mau.bmp", 19254, "Huffman tĩnh", 7603, 0.3949, 0.211, 86.94, 3.0040, 3.1325],
+  ["4_anh_mau.bmp", 19254, "FGK thích nghi", 7592, 0.3943, 0.051, 357.73, 3.0040, null],
+  ["4_anh_mau.bmp", 19254, "LZ77 + Huffman", 361, 0.0187, 0.203, 90.32, 3.0040, null],
+  ["4_anh_mau.bmp", 19254, "Mã số học", 7310, 0.3797, 0.102, 180.67, 3.0040, null],
+  ["4_anh_mau.bmp", 19254, "gzip (chuẩn)", 193, 0.0100, 43.865, 0.42, 3.0040, null],
+  ["4_anh_mau.bmp", 19254, "xz / lzma", 208, 0.0108, 1.834, 10.01, 3.0040, null],
+
+  ["5_danen_random.bin", 16384, "Huffman tĩnh", 16932, 1.0334, 0.072, 217.14, 7.9869, 7.9996],
+  ["5_danen_random.bin", 16384, "FGK thích nghi", 16762, 1.0231, 0.003, 4747.81, 7.9869, null],
+  ["5_danen_random.bin", 16384, "LZ77 + Huffman", 17196, 1.0496, 0.053, 296.16, 7.9869, null],
+  ["5_danen_random.bin", 16384, "Mã số học", 17162, 1.0475, 0.045, 348.01, 7.9869, null],
+  ["5_danen_random.bin", 16384, "gzip (chuẩn)", 16407, 1.0014, 13.586, 1.15, 7.9869, null],
+  ["5_danen_random.bin", 16384, "xz / lzma", 16444, 1.0037, 0.961, 16.26, 7.9869, null]
+];
+
+let benchMetric = "bpb";
+function setBenchMetric(m, btn) {
+  benchMetric = m;
+  document.querySelectorAll("[data-metric]").forEach(b => b.classList.toggle("selected", b === btn));
+  renderPythonBench();
+}
+
+function renderPythonBench() {
+  const file = document.getElementById("datasetSelect").value;
+  const rows = PY_BENCH.filter(r => r[0] === file);
+  if (!rows.length) return;
+  const orig = rows[0][1], H = rows[0][7], L = rows[0][8];
+  document.getElementById("datasetMeta").textContent =
+    `File: ${file}  |  Gốc: ${orig.toLocaleString()} byte  |  Entropy H = ${H.toFixed(4)} bit/byte  |  Huffman L = ${L.toFixed(4)} bit/byte`;
+
+  // Bảng
+  document.getElementById("pyBenchBody").innerHTML = rows.map(r => {
+    const [, , algo, comp, ratio, , ms] = r;
+    const save = (1 - ratio) * 100;
+    const bpb = comp * 8 / orig;
+    return `<tr>
+      <td>${escapeXml(algo)}</td>
+      <td class="mono">${comp.toLocaleString()} B</td>
+      <td class="mono">${(ratio * 100).toFixed(1)}%</td>
+      <td class="mono ${save >= 0 ? "ok-text" : "warn-text"}">${save >= 0 ? "-" + save.toFixed(1) + "%" : "+" + (-save).toFixed(1) + "%"}</td>
+      <td class="mono">${bpb.toFixed(3)}</td>
+      <td class="mono">${ms.toFixed(2)}</td>
+      <td><span class="badge badge-ok">Khớp</span></td>
+    </tr>`;
+  }).join("");
+
+  // Biểu đồ cột ngang
+  const barSvg = document.getElementById("barChartSvg");
+  const values = rows.map(r => benchMetric === "bpb" ? r[3] * 8 / orig : (benchMetric === "ratio" ? r[4] * 100 : r[6]));
+  const maxVal = Math.max(...values, benchMetric === "bpb" ? H : 0) * 1.18 || 1;
+  const padL = 115, padR = 68, padT = 32, plotW = 540 - padL - padR, rowH = 34;
+  const title = benchMetric === "bpb" ? "Số bit mỗi byte (thấp hơn là tốt hơn)" : benchMetric === "ratio" ? "Kích thước sau nén so với gốc (%)" : "Thời gian nén Python (ms, thấp hơn là nhanh hơn)";
+  let bOut = `<text x="12" y="20" fill="#1e2430" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">${title}</text>`;
+  const colors = ["#163a5f", "#3b6e9c", "#157347", "#b45309", "#64748b", "#475569"];
+  rows.forEach((r, i) => {
+    const val = values[i];
+    const y = padT + i * rowH + 6;
+    const w = Math.max(2, (val / maxVal) * plotW);
+    bOut += `<text x="${padL - 8}" y="${y + 15}" text-anchor="end" fill="#1e2430" font-size="11" font-family="system-ui,sans-serif">${escapeXml(r[2])}</text>`;
+    bOut += `<rect x="${padL}" y="${y}" width="${w.toFixed(1)}" height="21" rx="3" fill="${colors[i]}"/>`;
+    const lbl = benchMetric === "bpb" ? val.toFixed(2) : benchMetric === "ratio" ? val.toFixed(1) + "%" : val.toFixed(1) + " ms";
+    bOut += `<text x="${padL + w + 6}" y="${y + 15}" fill="#1e2430" font-size="10.5" font-family="monospace">${lbl}</text>`;
+  });
+  if (benchMetric === "bpb") {
+    const hx = padL + (H / maxVal) * plotW;
+    bOut += `<line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${padT + rows.length * rowH}" stroke="#b42318" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+    bOut += `<text x="${hx.toFixed(1)}" y="${padT + rows.length * rowH + 16}" text-anchor="middle" fill="#b42318" font-size="10.5" font-weight="700" font-family="monospace">H = ${H.toFixed(2)}</text>`;
+  }
+  barSvg.innerHTML = bOut;
+
+  // Biểu đồ phân tán tỷ lệ nén vs log10 thời gian
+  const scSvg = document.getElementById("scatterChartSvg");
+  const sL = 56, sR = 24, sT = 32, sB = 56, sW = 540 - sL - sR, sH = 270 - sT - sB;
+  const logMin = -1, logMax = 4; // 0.1 ms .. 10,000 ms
+  const maxR = Math.max(...rows.map(r => r[4] * 100), 100) * 1.1;
+  const shortNames = ["Huff", "FGK", "LZ77", "AC", "gzip", "xz"];
+  let sOut = `<text x="12" y="20" fill="#1e2430" font-size="12.5" font-weight="700" font-family="system-ui,sans-serif">Đánh đổi: Thời gian nén (trục log) vs Tỷ lệ (%)</text>`;
+  sOut += `<rect x="${sL}" y="${sT + sH * 0.6}" width="${sW * 0.55}" height="${sH * 0.4}" fill="#e8f5ee" opacity="0.7"/>`;
+  sOut += `<text x="${sL + 6}" y="${sT + sH - 8}" fill="#157347" font-size="10" font-weight="600" font-family="system-ui,sans-serif">Vùng tốt (nhanh &amp; nhỏ)</text>`;
+  for (const yv of [0, 25, 50, 75, 100]) {
+    const yy = sT + sH - (yv / maxR) * sH;
+    sOut += `<line x1="${sL}" y1="${yy.toFixed(1)}" x2="${sL + sW}" y2="${yy.toFixed(1)}" stroke="#e6ebf1" stroke-width="1"/>`;
+    sOut += `<text x="${sL - 6}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" fill="#5d6778" font-size="9.5" font-family="monospace">${yv}%</text>`;
+  }
+  sOut += `<line x1="${sL}" y1="${sT}" x2="${sL}" y2="${sT + sH}" stroke="#64748b"/>`;
+  sOut += `<line x1="${sL}" y1="${sT + sH}" x2="${sL + sW}" y2="${sT + sH}" stroke="#64748b"/>`;
+  for (let p = logMin; p <= logMax; p++) {
+    const x = sL + ((p - logMin) / (logMax - logMin)) * sW;
+    sOut += `<text x="${x}" y="${sT + sH + 14}" text-anchor="middle" fill="#5d6778" font-size="9.5" font-family="monospace">${Math.pow(10, p)}</text>`;
+  }
+  sOut += `<text x="${sL + sW / 2}" y="${sT + sH + 29}" text-anchor="middle" fill="#5d6778" font-size="10" font-family="system-ui,sans-serif">Thời gian nén (ms, thang log)</text>`;
+
+  // Sắp đặt nhãn tránh chồng lấn giữa các điểm gần nhau
+  const pts = rows.map((r, i) => {
+    const lx = Math.log10(Math.max(0.1, r[6]));
+    return { i, r, x: sL + ((lx - logMin) / (logMax - logMin)) * sW, y: sT + sH - ((r[4] * 100) / maxR) * sH, lbl: shortNames[i] };
+  });
+  pts.forEach(p => {
+    const isRef = p.i >= 4;
+    sOut += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5.5" fill="${isRef ? "#fff" : colors[p.i]}" stroke="${colors[p.i]}" stroke-width="2"/>`;
+  });
+  const offsets = [[-8, -9, "end"], [0, -10, "middle"], [8, 4, "start"], [8, 12, "start"], [8, -7, "start"], [8, 10, "start"]];
+  pts.forEach(p => {
+    const [dx, dy, anchor] = offsets[p.i] || [8, 4, "start"];
+    const clampedX = Math.max(sL + 4, Math.min(sL + sW - 4, p.x + dx));
+    sOut += `<text x="${clampedX.toFixed(1)}" y="${(p.y + dy).toFixed(1)}" text-anchor="${anchor}" fill="#1e2430" font-size="9.5" font-weight="600" font-family="monospace">${p.lbl}</text>`;
+  });
+  // Chú thích nhỏ phía dưới
+  const legY = 262;
+  shortNames.forEach((sn, i) => {
+    const lx = 18 + i * 87;
+    const isRef = i >= 4;
+    sOut += `<circle cx="${lx}" cy="${legY - 3}" r="4" fill="${isRef ? "#fff" : colors[i]}" stroke="${colors[i]}" stroke-width="1.6"/>`;
+    sOut += `<text x="${lx + 8}" y="${legY}" fill="#475569" font-size="9.5" font-family="system-ui,sans-serif">${sn}=${rows[i][2].split(" ")[0]}</text>`;
+  });
+  scSvg.innerHTML = sOut;
+}
+
+// Bộ sinh 5 file mẫu (seed = 42, Mulberry32)
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function generateFiveDatasets() {
+  const rng = makeRng(42);
+  const enc = new TextEncoder();
+  const vn = enc.encode(("Toán rời rạc nghiên cứu logic, tập hợp, quan hệ, tổ hợp, đồ thị và cây. Thuật toán Huffman tìm mã tiền tố tối ưu với độ phức tạp O(|Σ|log|Σ|). Thuật toán LZ77 khai thác chuỗi lặp trong cửa sổ trượt. ").repeat(90));
+  const code = enc.encode(("function compress(buf, win=32768) {\n  let out = [], i = 0;\n  while (i < buf.length) { out.push(buf[i++]); }\n  return out;\n}\n").repeat(140));
+  const rows = ["id,province,score,grade,status"];
+  const prov = ["HaNoi", "DaNang", "TPHCM", "HaiPhong", "CanTho"];
+  for (let i = 1; i <= 500; i++) rows.push(`${i},${prov[i % 5]},${(6 + rng() * 4).toFixed(2)},${i % 3 === 0 ? "A" : "B"},ACTIVE`);
+  const csv = enc.encode(rows.join("\n"));
+  const w = 80, h = 80, pix = w * h * 3, bmp = new Uint8Array(54 + pix);
+  bmp[0] = 0x42; bmp[1] = 0x4D;
+  const dv = new DataView(bmp.buffer);
+  dv.setUint32(2, 54 + pix, true); dv.setUint32(10, 54, true); dv.setUint32(14, 40, true);
+  dv.setInt32(18, w, true); dv.setInt32(22, h, true); dv.setUint16(26, 1, true); dv.setUint16(28, 24, true);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const idx = 54 + (y * w + x) * 3;
+    bmp[idx] = Math.floor(y / 16) * 40; bmp[idx + 1] = (Math.floor(x / 16) * 50) & 255; bmp[idx + 2] = 180;
+  }
+  const rand = new Uint8Array(16384);
+  for (let i = 0; i < rand.length; i++) rand[i] = Math.floor(rng() * 256);
+  return [
+    { name: "1_vanban_VN.txt", data: vn },
+    { name: "2_manguon.js", data: code },
+    { name: "3_dulieu.csv", data: csv },
+    { name: "4_anh_mau.bmp", data: bmp },
+    { name: "5_danen_random.bin", data: rand }
+  ];
+}
+
+async function runLiveBenchmark() {
+  const status = document.getElementById("benchStatus");
+  const tbody = document.getElementById("liveBenchBody");
+  status.textContent = "Đang chạy...";
+  tbody.innerHTML = ""; lastBenchRows = [];
+  await new Promise(r => setTimeout(r, 20));
+  const datasets = generateFiveDatasets();
+  for (const ds of datasets) {
+    const origSha = await sha256Hex(ds.data);
+    for (const m of [1, 2, 3, 4]) {
+      const t0 = performance.now();
+      const { zlab } = packZlab(ds.data, m, ds.name);
+      const ms = Math.max(0.05, performance.now() - t0);
+      const back = unpackZlab(zlab);
+      const ok = (await sha256Hex(back.data)) === origSha;
+      lastBenchRows.push({
+        file: ds.name, orig: ds.data.length, algo: MODE_NAMES[m], comp: zlab.length,
+        ratio: zlab.length / ds.data.length, ms, speed: (ds.data.length / (1024 * 1024)) / (ms / 1000), ok
+      });
+    }
+    const tg0 = performance.now();
+    const gz = await gzipBrowser(ds.data);
+    if (gz) {
+      const gms = Math.max(0.05, performance.now() - tg0);
+      lastBenchRows.push({
+        file: ds.name, orig: ds.data.length, algo: "gzip (trình duyệt)", comp: gz.length,
+        ratio: gz.length / ds.data.length, ms: gms, speed: (ds.data.length / (1024 * 1024)) / (gms / 1000), ok: true
+      });
+    }
+  }
+  tbody.innerHTML = lastBenchRows.map(r => `<tr>
+    <td class="mono">${r.file}</td>
+    <td>${r.algo}</td>
+    <td class="mono">${r.comp.toLocaleString()}</td>
+    <td class="mono ${r.ratio < 1 ? "ok-text" : "warn-text"}">${(r.ratio * 100).toFixed(1)}%</td>
+    <td class="mono">${r.ms.toFixed(2)}</td>
+    <td class="mono">${r.speed.toFixed(2)}</td>
+    <td><span class="badge ${r.ok ? "badge-ok" : "badge-err"}">${r.ok ? "Khớp" : "Lỗi"}</span></td>
+  </tr>`).join("");
+  document.getElementById("exportCsvBtn").disabled = false;
+  const allOk = lastBenchRows.every(r => r.ok);
+  status.textContent = allOk
+    ? `Xong ${lastBenchRows.length} phép đo — tất cả khớp SHA-256.`
+    : `Xong ${lastBenchRows.length} phép đo — có dòng không khớp SHA-256!`;
+}
+
+function exportBenchCsv() {
+  const hdr = "file,orig_bytes,algorithm,comp_bytes,ratio,time_ms,speed_MB_s,sha256_ok\n";
+  const body = lastBenchRows.map(r => `${r.file},${r.orig},"${r.algo}",${r.comp},${r.ratio.toFixed(4)},${r.ms.toFixed(2)},${r.speed.toFixed(3)},${r.ok}`).join("\n");
+  triggerDownload(new TextEncoder().encode(hdr + body), "ziplab_browser_benchmark.csv");
+}
+
+// Chạy sẵn một lần khi mở trang để người xem thấy số liệu và cây ngay
+window.addEventListener("DOMContentLoaded", () => {
+  runCompress();
+  renderPythonBench();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+file,orig_bytes,algorithm,comp_bytes,ratio,speed_MB_s,time_ms,H_bits,L_bits,sha256_ok
+1_vanban_VN.txt,23580,Huffman tĩnh (Canonical),14898,0.6318,0.117,192.22,4.9720,5.0038,True
+1_vanban_VN.txt,23580,Huffman thích nghi (FGK),15045,0.6380,0.018,1257.35,4.9720,—,True
+1_vanban_VN.txt,23580,LZ77 + Huffman,601,0.0255,0.393,57.26,4.9720,—,True
+1_vanban_VN.txt,23580,Mã số học 30-bit (Mở rộng),14863,0.6303,0.085,265.36,4.9720,—,True
+1_vanban_VN.txt,23580,gzip (đối chứng),360,0.0153,7.364,3.05,4.9720,—,True
+1_vanban_VN.txt,23580,xz/lzma (đối chứng),332,0.0141,1.658,13.56,4.9720,—,True
+2_manguon.js,17360,Huffman tĩnh (Canonical),10412,0.5998,0.169,98.23,4.7039,4.7500,True
+2_manguon.js,17360,Huffman thích nghi (FGK),10517,0.6058,0.024,690.00,4.7039,—,True
+2_manguon.js,17360,LZ77 + Huffman,382,0.0220,0.231,71.75,4.7039,—,True
+2_manguon.js,17360,Mã số học 30-bit (Mở rộng),10349,0.5961,0.086,193.49,4.7039,—,True
+2_manguon.js,17360,gzip (đối chứng),209,0.0120,72.328,0.23,4.7039,—,True
+2_manguon.js,17360,xz/lzma (đối chứng),232,0.0134,1.427,11.60,4.7039,—,True
+3_dulieu.csv,12422,Huffman tĩnh (Canonical),7366,0.5930,0.138,85.70,4.6371,4.6728,True
+3_dulieu.csv,12422,Huffman thích nghi (FGK),7332,0.5902,0.028,419.07,4.6371,—,True
+3_dulieu.csv,12422,LZ77 + Huffman,3229,0.2599,0.065,181.71,4.6371,—,True
+3_dulieu.csv,12422,Mã số học 30-bit (Mở rộng),7351,0.5918,0.077,154.85,4.6371,—,True
+3_dulieu.csv,12422,gzip (đối chứng),2416,0.1945,12.001,0.99,4.6371,—,True
+3_dulieu.csv,12422,xz/lzma (đối chứng),1792,0.1443,0.662,17.90,4.6371,—,True
+4_anh_mau.bmp,19254,Huffman tĩnh (Canonical),7603,0.3949,0.211,86.94,3.0040,3.1325,True
+4_anh_mau.bmp,19254,Huffman thích nghi (FGK),7592,0.3943,0.051,357.73,3.0040,—,True
+4_anh_mau.bmp,19254,LZ77 + Huffman,361,0.0187,0.203,90.32,3.0040,—,True
+4_anh_mau.bmp,19254,Mã số học 30-bit (Mở rộng),7310,0.3797,0.102,180.67,3.0040,—,True
+4_anh_mau.bmp,19254,gzip (đối chứng),193,0.0100,43.865,0.42,3.0040,—,True
+4_anh_mau.bmp,19254,xz/lzma (đối chứng),208,0.0108,1.834,10.01,3.0040,—,True
+5_danen_random.bin,16384,Huffman tĩnh (Canonical),16932,1.0334,0.072,217.14,7.9869,7.9996,True
+5_danen_random.bin,16384,Huffman thích nghi (FGK),16762,1.0231,0.003,4747.81,7.9869,—,True
+5_danen_random.bin,16384,LZ77 + Huffman,17196,1.0496,0.053,296.16,7.9869,—,True
+5_danen_random.bin,16384,Mã số học 30-bit (Mở rộng),17162,1.0475,0.045,348.01,7.9869,—,True
+5_danen_random.bin,16384,gzip (đối chứng),16407,1.0014,13.586,1.15,7.9869,—,True
+5_danen_random.bin,16384,xz/lzma (đối chứng),16444,1.0037,0.961,16.26,7.9869,—,True
